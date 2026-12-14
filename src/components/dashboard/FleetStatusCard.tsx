@@ -14,7 +14,7 @@ import {
 import { getStatusBadge } from '../../utils/helpers';
 
 export const FleetStatusCard: React.FC = () => {
-  const { screens, layouts, rebootScreen, syncScreen, setSelectedScreen, setActiveTab } = useSignage();
+  const { isCloud, screens, layouts, rebootScreen, syncScreen, setSelectedScreen, setActiveTab } = useSignage();
 
   return (
     <div className="bento-card p-4 sm:p-6 space-y-4 w-full">
@@ -27,11 +27,11 @@ export const FleetStatusCard: React.FC = () => {
               <span>Smart Hardware Displays</span>
             </h3>
             <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200">
-              {screens.length} Connected
+              {screens.filter(screen => screen.status === 'online').length} Connected
             </span>
           </div>
           <p className="text-xs text-stone-500 mt-0.5">
-            Real-time display monitors with hardware telemetry & instant remote controls
+            {isCloud ? 'Connection status and browser player controls' : 'Demo displays with simulated telemetry'}
           </p>
         </div>
 
@@ -78,7 +78,7 @@ export const FleetStatusCard: React.FC = () => {
                         </span>
 
                         <span className="text-[9px] font-mono font-bold text-stone-800 bg-white/90 px-1.5 py-0.5 rounded border border-stone-200 shadow-2xs">
-                          {screen.pairingCode}
+                          {isCloud ? screen.id : screen.pairingCode}
                         </span>
                       </div>
 
@@ -120,7 +120,7 @@ export const FleetStatusCard: React.FC = () => {
                 </div>
 
                 {/* Telemetry */}
-                <div className="grid grid-cols-2 gap-2 text-[11px] my-2.5">
+                {!isCloud && <div className="grid grid-cols-2 gap-2 text-[11px] my-2.5">
                   <div className="p-1.5 rounded-lg bg-stone-50 border border-stone-100 flex items-center justify-between">
                     <span className="text-stone-500 text-[10px] flex items-center gap-1"><Cpu className="w-3 h-3 text-orange-600" /> CPU</span>
                     <strong className="text-stone-800 font-mono text-[10px]">{screen.cpuUsage}%</strong>
@@ -129,7 +129,7 @@ export const FleetStatusCard: React.FC = () => {
                     <span className="text-stone-500 text-[10px] flex items-center gap-1"><Thermometer className="w-3 h-3 text-amber-600" /> Temp</span>
                     <strong className="text-stone-800 font-mono text-[10px]">{screen.temperatureC}°C</strong>
                   </div>
-                </div>
+                </div>}
               </div>
 
               {/* Action Buttons */}
@@ -145,7 +145,7 @@ export const FleetStatusCard: React.FC = () => {
                   </button>
                   <button
                     onClick={() => rebootScreen(screen.id)}
-                    title="Remote reboot"
+                    title={isCloud ? 'Restart player' : 'Remote reboot'}
                     className="p-1.5 text-stone-500 hover:text-rose-600 hover:bg-stone-100 rounded-lg transition-colors"
                   >
                     <RotateCw className="w-3.5 h-3.5" />

@@ -1,30 +1,37 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useSignage } from '../../context/SignageContext';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ZoneRenderer } from './ZoneRenderer';
-import { AlertTriangle, Maximize, Minimize, Tv, Film } from 'lucide-react';
+import { AlertTriangle, Maximize, Minimize, Tv, Film, Volume2, VolumeX } from 'lucide-react';
+import type { DeviceScreen, PlayerManifest, TvClipItem } from '../../types/signage';
+import { activeSchedule } from '../../utils/playback';
 
-interface StandaloneTvPlayerProps {
-  screenId: string;
-}
+type StandaloneTvPlayerProps = Omit<PlayerManifest, 'screen'> & { screen?: DeviceScreen };
 
-export const StandaloneTvPlayer: React.FC<StandaloneTvPlayerProps> = ({ screenId }) => {
-  const { screens, layouts, assets } = useSignage();
-
-  const screen = screens.find(s => s.id === screenId);
+export const StandaloneTvPlayer: React.FC<StandaloneTvPlayerProps> = ({ screen, layouts, assets, schedules }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [now, setNow] = useState(new Date());
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [justSynced, setJustSynced] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [audioEnabled, setAudioEnabled] = useState(false);
 
-  const clips = screen?.playlistClips || [];
-  const hasPlaylist = (screen?.playbackMode === 'playlist' || clips.length > 0) && clips.length > 0;
+  const clipsJson = JSON.stringify((screen?.playlistClips || []).filter(clip => assets.some(asset => asset.id === clip.assetId)));
+  const clips = useMemo(() => JSON.parse(clipsJson) as TvClipItem[], [clipsJson]);
+  const schedule = screen ? activeSchedule(screen, schedules.filter(item => layouts.some(layout => layout.id === item.layoutId)), now) : undefined;
+  const scheduledLayout = layouts.find(layout => layout.id === schedule?.layoutId);
+  const hasPlaylist = !scheduledLayout && screen?.playbackMode !== 'layout' && clips.length > 0;
   const loopPlaylist = screen?.loopPlaylist !== false;
 
   // Live clock for overlay
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const change = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', change);
+    return () => document.removeEventListener('fullscreenchange', change);
   }, []);
 
   // Flash a subtle "Synced" indicator whenever screen config updates from Admin
@@ -51,15 +58,13 @@ export const StandaloneTvPlayer: React.FC<StandaloneTvPlayerProps> = ({ screenId
 
   // Keep currentIndex in bounds if clips are removed
   useEffect(() => {
-    if (currentIndex >= clips.length && clips.length > 0) {
-      setCurrentIndex(0);
-    }
-  }, [clips.length, currentIndex]);
+    setCurrentIndex(0);
+  }, [clips, hasPlaylist]);
 
   // Advance playlist clips based on each clip's timer (durationSec)
   useEffect(() => {
     if (!hasPlaylist || clips.length === 0) return;
-    if (clips.length === 1 && !loopPlaylist) return;
+    if (clips.length === 1 || (!loopPlaylist && currentIndex >= clips.length - 1)) return;
 
     const currentClip = clips[currentIndex % clips.length];
     const durationMs = Math.max(1, Number(currentClip?.durationSec) || 10) * 1000;
@@ -79,9 +84,9 @@ export const StandaloneTvPlayer: React.FC<StandaloneTvPlayerProps> = ({ screenId
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
-      containerRef.current?.requestFullscreen().then(() => setIsFullscreen(true)).catch(() => {});
+      void containerRef.current?.requestFullscreen?.().catch(() => {});
     } else {
-      document.exitFullscreen().then(() => setIsFullscreen(false)).catch(() => {});
+      void document.exitFullscreen?.().catch(() => {});
     }
   };
 
@@ -91,13 +96,13 @@ export const StandaloneTvPlayer: React.FC<StandaloneTvPlayerProps> = ({ screenId
         <Tv className="w-14 h-14 text-slate-600 mb-4" />
         <h1 className="text-2xl font-bold mb-2">TV Display Not Found</h1>
         <p className="text-sm text-slate-400 max-w-md">
-          No TV registered with ID <span className="font-mono text-blue-400">{screenId}</span>. Check the permanent link in your Admin Panel.
+          Check the permanent display URL in the admin panel.
         </p>
       </div>
     );
   }
 
-  const activeLayout = layouts.find(l => l.id === screen.assignedLayoutId) || layouts[0];
+  const activeLayout = scheduledLayout || layouts.find(l => l.id === screen.assignedLayoutId) || layouts[0];
   const activeClip = hasPlaylist ? clips[currentIndex % clips.length] : null;
   const activeAsset = activeClip ? assets.find(a => a.id === activeClip.assetId) : null;
   const overlay = screen.overlay;
@@ -127,10 +132,14 @@ export const StandaloneTvPlayer: React.FC<StandaloneTvPlayerProps> = ({ screenId
           {activeAsset ? (
             activeAsset.type === 'video' ? (
               <video
+                ref={element => {
+                  videoRef.current = element;
+                  if (element) element.volume = Math.min(1, Math.max(0, screen.volume / 100));
+                }}
                 key={`${activeClip?.id}-${activeAsset.id}-${currentIndex}`}
                 src={activeAsset.url}
                 autoPlay
-                muted={screen.volume === 0}
+                muted={!audioEnabled || screen.volume === 0}
                 loop={clips.length === 1 && loopPlaylist}
                 playsInline
                 className="w-full h-full object-cover"
@@ -155,6 +164,7 @@ export const StandaloneTvPlayer: React.FC<StandaloneTvPlayerProps> = ({ screenId
           className="relative w-full h-full overflow-hidden"
           style={{ backgroundColor: activeLayout?.backgroundColor || '#0f172a' }}
         >
+          {!activeLayout && <p className="absolute inset-0 grid place-items-center text-slate-400">Waiting for a layout or playlist</p>}
           {activeLayout?.zones
             .slice()
             .sort((a, b) => a.zIndex - b.zIndex)
@@ -214,6 +224,18 @@ export const StandaloneTvPlayer: React.FC<StandaloneTvPlayerProps> = ({ screenId
         <span className="px-2.5 py-1 rounded-lg bg-black/70 text-white/90 text-xs font-semibold backdrop-blur-sm">
           {screen.name} {hasPlaylist ? `• Clip ${(currentIndex % clips.length) + 1}/${clips.length}` : ''}
         </span>
+        {activeAsset?.type === 'video' && screen.volume > 0 && (
+          <button type="button" onClick={() => {
+            const next = !audioEnabled;
+            if (videoRef.current) {
+              videoRef.current.muted = !next;
+              if (next && !videoRef.current.ended) void videoRef.current.play().catch(() => {});
+            }
+            setAudioEnabled(next);
+          }} className="rounded-lg bg-black/70 p-2 text-white" aria-label={audioEnabled ? 'Mute' : 'Enable sound'}>
+            {audioEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+          </button>
+        )}
         <button
           onClick={toggleFullscreen}
           className="p-2 rounded-lg bg-black/70 hover:bg-black text-white backdrop-blur-sm"

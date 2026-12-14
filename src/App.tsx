@@ -15,6 +15,9 @@ import { DeploymentCenter } from './components/publish/DeploymentCenter';
 import { HardwarePlayer } from './components/player/HardwarePlayer';
 import { PlayerEmulator } from './components/player/PlayerEmulator';
 import { StandaloneTvPlayer } from './components/player/StandaloneTvPlayer';
+import CloudTvPlayer from './components/player/CloudTvPlayer';
+import AdminSession from './components/common/AdminSession';
+import { demoMode } from './utils/api';
 import { UserManagement } from './components/rbac/UserManagement';
 import { AnalyticsDashboard } from './components/analytics/AnalyticsDashboard';
 import { DeviceScreen, LayoutCanvas } from './types/signage';
@@ -27,7 +30,7 @@ import {
 } from 'lucide-react';
 
 const AppContent: React.FC = () => {
-  const { activeTab, setActiveTab } = useSignage();
+  const { activeTab, setActiveTab, isCloud, saveStatus, hasLegacyWorkspace, importLegacyWorkspace, showToast } = useSignage();
 
   // Modals state
   const [isPairingOpen, setIsPairingOpen] = useState(false);
@@ -78,6 +81,17 @@ const AppContent: React.FC = () => {
 
         {/* Content Viewport */}
         <main className="flex-1 p-3.5 sm:p-6 lg:p-7 max-w-7xl mx-auto w-full overflow-y-auto">
+          {isCloud && saveStatus !== 'saved' && (
+            <p role="status" className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+              {saveStatus === 'saving' ? 'Saving to cloud…' : 'Changes are pending. Retrying cloud save…'}
+            </p>
+          )}
+          {hasLegacyWorkspace && (
+            <button type="button" className="mb-3 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold"
+              onClick={() => void importLegacyWorkspace().catch(error => showToast('Import could not finish', error.message, 'error'))}>
+              Import OmniSign data saved in this browser
+            </button>
+          )}
           {activeTab === 'dashboard' && (
             <DashboardView
               onOpenPairingModal={() => setIsPairingOpen(true)}
@@ -165,17 +179,30 @@ const AppContent: React.FC = () => {
 
 function getStandaloneTvId(): string | null {
   const pathMatch = window.location.pathname.match(/^\/tv\/([^/]+)\/?$/);
-  if (pathMatch?.[1]) return decodeURIComponent(pathMatch[1]);
+  if (pathMatch?.[1]) {
+    try {
+      return decodeURIComponent(pathMatch[1]);
+    } catch {
+      return null;
+    }
+  }
   const params = new URLSearchParams(window.location.search);
-  return params.get('tv');
+  return params.get('tv') || (params.get('view') === 'player' ? params.get('screen') : null);
+}
+
+function DemoTv({ screenId }: { screenId: string }) {
+  const { screens, layouts, assets, schedules } = useSignage();
+  const screen = screens.find(item => item.id === screenId || item.pairingCode === screenId);
+  return <StandaloneTvPlayer screen={screen} layouts={layouts} assets={assets} schedules={schedules} />;
 }
 
 export default function App() {
   const standaloneTvId = getStandaloneTvId();
-
-  return (
-    <SignageProvider>
-      {standaloneTvId ? <StandaloneTvPlayer screenId={standaloneTvId} /> : <AppContent />}
-    </SignageProvider>
-  );
+  if (demoMode) {
+    return <SignageProvider>{standaloneTvId ? <DemoTv screenId={standaloneTvId} /> : <AppContent />}</SignageProvider>;
+  }
+  if (standaloneTvId) return <CloudTvPlayer key={standaloneTvId} screenId={standaloneTvId} />;
+  return <AdminSession>{(session, signOut) => (
+    <SignageProvider session={session} onSignOut={signOut}><AppContent /></SignageProvider>
+  )}</AdminSession>;
 }

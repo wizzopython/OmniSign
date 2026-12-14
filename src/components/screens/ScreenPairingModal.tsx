@@ -15,7 +15,7 @@ interface ScreenPairingModalProps {
 }
 
 export const ScreenPairingModal: React.FC<ScreenPairingModalProps> = ({ isOpen, onClose }) => {
-  const { addScreen, layouts } = useSignage();
+  const { addScreen, layouts, isCloud, setActiveTab, setSelectedScreen } = useSignage();
 
   const [pairingCode, setPairingCode] = useState(() => `${Math.floor(100 + Math.random() * 900)}-${Math.floor(100 + Math.random() * 900)}`);
   const [name, setName] = useState('');
@@ -35,7 +35,7 @@ export const ScreenPairingModal: React.FC<ScreenPairingModalProps> = ({ isOpen, 
     e.preventDefault();
     if (!name.trim()) return;
 
-    addScreen({
+    const screen = addScreen({
       name,
       pairingCode,
       location: location || 'Main Entrance',
@@ -44,7 +44,7 @@ export const ScreenPairingModal: React.FC<ScreenPairingModalProps> = ({ isOpen, 
       os,
       resolution,
       orientation,
-      assignedLayoutId,
+      assignedLayoutId: layouts.some(layout => layout.id === assignedLayoutId) ? assignedLayoutId : layouts[0]?.id,
       tags: ['Retail', 'Active']
     });
 
@@ -52,6 +52,10 @@ export const ScreenPairingModal: React.FC<ScreenPairingModalProps> = ({ isOpen, 
     setLocation('');
     regenerateCode();
     onClose();
+    if (isCloud) {
+      setSelectedScreen(screen);
+      setActiveTab('screens');
+    }
   };
 
   return (
@@ -59,12 +63,12 @@ export const ScreenPairingModal: React.FC<ScreenPairingModalProps> = ({ isOpen, 
       isOpen={isOpen}
       onClose={onClose}
       title="Add TV Display"
-      subtitle="Register a TV to generate its permanent player URL (never changes)"
+      subtitle={isCloud ? 'Register the TV, then open its settings to get the player URL and pairing code.' : 'Register a TV to generate its permanent player URL'}
       maxWidth="xl"
     >
       <form onSubmit={handlePairSubmit} className="space-y-4">
         {/* PIN Banner */}
-        <div className="p-4 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-between">
+        {!isCloud && <div className="p-4 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-between">
           <div>
             <span className="text-[10px] uppercase font-bold text-blue-700">Pairing PIN</span>
             <div className="text-2xl font-black font-mono tracking-widest text-slate-900">
@@ -80,7 +84,7 @@ export const ScreenPairingModal: React.FC<ScreenPairingModalProps> = ({ isOpen, 
             <RotateCw className="w-3.5 h-3.5" />
             <span>Regenerate</span>
           </button>
-        </div>
+        </div>}
 
         {/* Form Inputs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -133,10 +137,11 @@ export const ScreenPairingModal: React.FC<ScreenPairingModalProps> = ({ isOpen, 
               Initial Layout
             </label>
             <select
-              value={assignedLayoutId}
+              value={layouts.some(layout => layout.id === assignedLayoutId) ? assignedLayoutId : layouts[0]?.id || ''}
               onChange={e => setAssignedLayoutId(e.target.value)}
               className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-900 text-xs focus:border-blue-600 focus:outline-none"
             >
+              {!layouts.length && <option value="">Assign a layout later</option>}
               {layouts.map(l => (
                 <option key={l.id} value={l.id}>{l.name}</option>
               ))}

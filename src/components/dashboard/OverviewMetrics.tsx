@@ -10,7 +10,7 @@ import {
 import { formatBytes } from '../../utils/helpers';
 
 export const OverviewMetrics: React.FC = () => {
-  const { assets, layouts, schedules, analytics } = useSignage();
+  const { assets, layouts, schedules, analytics, isCloud } = useSignage();
 
   const totalBytes = assets.reduce((acc, a) => acc + a.sizeBytes, 0);
 
@@ -50,7 +50,7 @@ export const OverviewMetrics: React.FC = () => {
         <div className="space-y-1.5 pt-2 border-t border-stone-100">
           <div className="flex justify-between text-[11px] text-stone-500 font-medium">
             <span>Network Health</span>
-            <span className="text-emerald-700 font-bold font-mono">{analytics.uptimePercent}% Uptime</span>
+            <span className="text-emerald-700 font-bold font-mono">{analytics.uptimePercent}% Online</span>
           </div>
           <div className="w-full bg-stone-100 h-2 rounded-full overflow-hidden">
             <div 
@@ -106,10 +106,10 @@ export const OverviewMetrics: React.FC = () => {
             </div>
             <div>
               <span className="text-xs font-bold text-stone-800 uppercase tracking-wider font-mono block">
-                Proof of Play
+                {isCloud ? 'Media library' : 'Proof of Play'}
               </span>
               <span className="text-[11px] text-amber-700 font-semibold">
-                Verified Telemetry
+                {isCloud ? 'Asset inventory' : 'Demo telemetry'}
               </span>
             </div>
           </div>
@@ -121,14 +121,14 @@ export const OverviewMetrics: React.FC = () => {
 
         <div className="my-2.5 sm:my-3 flex items-baseline gap-2">
           <span className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight font-display">
-            {analytics.totalImpressions.toLocaleString()}
+            {isCloud ? assets.length : analytics.totalImpressions.toLocaleString()}
           </span>
-          <span className="text-xs font-semibold text-stone-500">Plays Today</span>
+          <span className="text-xs font-semibold text-stone-500">{isCloud ? 'Media items' : 'Plays Today'}</span>
         </div>
 
         <div className="flex items-center justify-between pt-2 border-t border-stone-100 text-[11px]">
           <span className="text-stone-500">Storage: <strong className="text-stone-800">{assets.length} items ({formatBytes(totalBytes)})</strong></span>
-          <span className="font-bold text-orange-600">100% Signed</span>
+          {!isCloud && <span className="font-bold text-orange-600">Demo data</span>}
         </div>
       </div>
     </div>

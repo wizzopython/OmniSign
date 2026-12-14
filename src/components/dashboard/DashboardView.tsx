@@ -28,7 +28,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenMediaUploader
 }) => {
   const { 
-    screens, 
+    screens,
+    isCloud,
+    analytics,
     loadScenarioPreset, 
     setActiveTab, 
     addScreen, 
@@ -62,7 +64,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="space-y-4 sm:space-y-6 pb-12 animate-in fade-in duration-200 w-full max-w-full overflow-x-hidden">
       {/* 1. Top Interactive Live Showcase Bar */}
-      <div className="p-3 sm:p-4 rounded-2xl bg-white border border-[#e8e4dc] shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 w-full">
+      {!isCloud && <div className="p-3 sm:p-4 rounded-2xl bg-white border border-[#e8e4dc] shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 w-full">
         <div className="flex items-center gap-2">
           <span className="p-1.5 rounded-lg bg-orange-50 text-orange-600 border border-orange-200 shrink-0">
             <Sparkles className="w-4 h-4" />
@@ -126,7 +128,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <span className="truncate">Emergency Alert</span>
           </button>
         </div>
-      </div>
+      </div>}
 
       {/* 2. Signature Hero Bento Capsule */}
       <div className="relative overflow-hidden bento-hero p-4 sm:p-7 w-full">
@@ -134,7 +136,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-50 border border-orange-200 text-orange-800 text-[11px] font-bold mb-2.5 shadow-2xs">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>OmniSign OS • {screens.length} Displays Online</span>
+              <span>OmniSign OS • {analytics.onlineScreens} Displays Online</span>
             </div>
 
             <h1 className="text-xl sm:text-3xl font-black text-stone-900 tracking-tight font-display">
@@ -148,21 +150,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* Action Hub */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full lg:w-auto shrink-0">
-            <button
+            {!isCloud && <button
               onClick={handleSimulateNewDisplay}
               className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold transition-all"
               title="Add simulated live display"
             >
               <Monitor className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>+ Simulate Screen</span>
-            </button>
+            </button>}
 
             <button
               onClick={onOpenPairingModal}
               className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-xs transition-all"
             >
               <PlusCircle className="w-4 h-4 shrink-0" />
-              <span>Pair Display PIN</span>
+              <span>Add display</span>
             </button>
 
             <button
@@ -176,7 +178,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Live Network Broadcast Marquee Ribbon */}
-        <div className="mt-4 sm:mt-5 pt-3 border-t border-[#eadfc9] flex items-center gap-2 overflow-hidden text-xs w-full">
+        {!isCloud && <div className="mt-4 sm:mt-5 pt-3 border-t border-[#eadfc9] flex items-center gap-2 overflow-hidden text-xs w-full">
           <span className="px-2 py-0.5 rounded-md bg-orange-600 text-white font-extrabold text-[9px] sm:text-[10px] tracking-wider uppercase shrink-0 font-mono flex items-center gap-1">
             <Radio className="w-3 h-3 animate-pulse" /> Network Feed
           </span>
@@ -185,7 +187,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               ⚡ LIVE BROADCAST: {screens.length} displays online • 4K video feeds syncing at 60 FPS • Edge CDN latency 18ms • Next scheduled rotation in 12 mins
             </div>
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* 3. Bento Metric Cards */}

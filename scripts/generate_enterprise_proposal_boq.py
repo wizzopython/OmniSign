@@ -159,7 +159,7 @@ def create_full_proposal_document():
     c_sub.font.size = Pt(12)
     c_sub.font.color.rgb = RGBColor(203, 213, 225)
 
-    c_desc = cp0.add_run("Includes: Project Scope, Technical Architecture, Real-Time Edge Playback, Bill of Quantities (BOQ), Commercial Pricing, and Client Terms & Conditions (SLA).\n")
+    c_desc = cp0.add_run("Includes: Project Scope, Technical Architecture, Browser TV Playback, Bill of Quantities (BOQ), Commercial Pricing, and Client Terms & Conditions.\n")
     c_desc.font.name = "Arial"
     c_desc.font.size = Pt(9.5)
     c_desc.font.color.rgb = RGBColor(148, 163, 184)
@@ -188,13 +188,15 @@ def create_full_proposal_document():
     # -------------------------------------------------------------
     # 2. REAL-TIME MULTI-SCREEN PLAYBACK ARCHITECTURE
     # -------------------------------------------------------------
-    add_h1("Real-Time Multi-Screen Playback Engine", "🖥️")
-    add_body("OmniSign Cloud is engineered specifically for physical commercial displays (Smart TVs, LED Video Walls, Portrait Totems, Outdoor Billboards) that run in borderless 4K/Full HD Fullscreen 24/7/365.")
+    add_h1("Multi-Screen Browser Playback", "🖥️")
+    add_body("OmniSign Cloud manages layouts and playlists on connected displays with a compatible browser. Confirm the installed display model, fullscreen support, resolution and media codecs during commissioning.")
     
     add_callout([
-        "• Instant Cloud Synchronization: Displays receive live content updates and layout changes in real time (<500ms) with support for multi-zone split-screen playback.",
-        "• 24/7 Offline Playback Guarantee: Media assets are cached locally on each device, ensuring non-stop fullscreen broadcast with zero blackouts even during internet outages."
-    ], title="HOW REAL-TIME FULLSCREEN OPERATION WORKS", bg_hex="EFF6FF", border_hex="2563EB")
+        "• Connected Updates: Paired displays check for saved layouts and playlists approximately every five seconds while connected. Measure delivery time on the installed network.",
+        "• Standalone Player: Open /tv/<screen-id> in a supported TV browser and enter the one-time code issued by the administrator.",
+        "• Connection Recovery: The player keeps its current configuration during a temporary disconnection and retries automatically. Guaranteed offline media playback is a separate deliverable.",
+        "• Multi-Zone Layouts: Combine independent video, image, clock and text zones."
+    ], title="HOW CONNECTED TV PLAYBACK WORKS", bg_hex="EFF6FF", border_hex="2563EB")
 
     # -------------------------------------------------------------
     # 3. DEVELOPMENT & ENGINEERING ARCHITECTURE (DEV SIDE)
@@ -223,10 +225,10 @@ def create_full_proposal_document():
 
     ddata = [
         ("Cloud CMS Frontend", "React 19, TypeScript, Tailwind CSS, Vite", "Ultra-fast responsive admin dashboard, Canvas Studio, drag-and-drop zone properties inspector."),
-        ("Edge Hardware Player", "HTML5 Hardware Accelerated Canvas, CSS Grid, Web Audio", "Zero-latency 60 FPS video renderer, local IndexedDB/LocalStorage cache, watchdog service."),
-        ("Real-Time Transport", "WebSockets, REST API, Server-Sent Events (SSE)", "Instant payload deployment, remote screen commands (reboot, sync, volume, emergency takeover)."),
-        ("Cloud Media Vault", "Object Storage (S3 / GCP), Global CDN Edge", "Automatic 4K transcoding, VAST 4.2 video tag parser, brand safety verification."),
-        ("Security & RBAC", "JWT Token Auth, SHA-256 Signature, Role Hierarchy", "Cryptographically signed Proof of Play logs, role separation (Super Admin, Content Mgr, Operator, Viewer).")
+        ("TV Browser Player", "HTML video, image playback and CSS layouts", "Paired browser sessions, playlist timers and playback schedules."),
+        ("Cloud Synchronization", "Vercel API and Redis workspace storage", "Players check for display updates and send connectivity heartbeats."),
+        ("Cloud Media Vault", "S3-compatible object storage", "Signed uploads up to 50 MB for JPG, PNG, WebP and MP4."),
+        ("Access Control", "Administrator session and per-screen pairing", "Authenticated CMS and uploads, expiring pairing codes and scoped player sessions.")
     ]
 
     for row_idx, data in enumerate(ddata, start=1):
@@ -246,14 +248,14 @@ def create_full_proposal_document():
     # 4. COMPREHENSIVE PROJECT FEATURES
     # -------------------------------------------------------------
     add_h1("Comprehensive Project Features", "🌟")
-    add_body(" 6-digit PIN screen pairing, hardware telemetry (CPU, RAM, Temp °C, Storage), remote force-sync and reboot.", "1. Fleet Display Manager: ")
+    add_body(" One-time display pairing codes, connectivity heartbeats, and browser player refresh and restart.", "1. Fleet Display Manager: ")
     add_body(" Custom split-screen zones across 16:9, 9:16 portrait, and 32:9 ultra-wide video walls.", "2. Canvas Studio: ")
-    add_body(" News Marquee Ticker, Timezone World Clock, Live Weather, Interactive QR Connect, and Dining Menus.", "3. Dynamic Live Widgets: ")
-    add_body(" Central repository for 4K video reels, graphics, dynamic HTML5, and programmatic VAST tags.", "4. Media Vault: ")
+    add_body(" Text marquees, local clocks and configurable menu zones.", "3. Layout Widgets: ")
+    add_body(" Signed uploads for images and MP4 video with published playback URLs.", "4. Media Vault: ")
     add_body(" 7-day calendar matrix for morning, afternoon, and evening automated campaign rotations.", "5. Dayparting Automation: ")
-    add_body(" Batch deployment across display groups with 1-click instant rollback capability.", "6. 1-Click Publishing: ")
-    add_body(" Cryptographic timestamped impression logs for verified client invoicing and billing.", "7. Proof of Play (PoP): ")
-    add_body(" One-touch full-network override for public emergency and safety broadcasts.", "8. Emergency Takeover: ")
+    add_body(" Publish to displays, groups or tags and restore the prior assignment from a recorded deployment.", "6. Publishing and Rollback: ")
+    add_body(" Configuration and deployment history are included. Verified playback reporting can be scoped separately.", "7. Reporting: ")
+    add_body(" Connected players show a priority notice after receiving the update.", "8. Priority Notices: ")
 
     doc.add_paragraph().paragraph_format.space_after = Pt(6)
 
@@ -285,13 +287,13 @@ def create_full_proposal_document():
         r.font.color.rgb = WHITE
 
     boq_data = [
-        ("1.0", "OmniSign Cloud CMS Enterprise License (Per screen / Annual subscription, includes 4K CDN & 99.9% SLA)", "10 Displays", "$180.00 / yr", "$1,800.00"),
+        ("1.0", "OmniSign Cloud CMS Enterprise License (Per screen / Annual subscription, includes connected TV playback)", "10 Displays", "$180.00 / yr", "$1,800.00"),
         ("2.0", "Industrial 4K Edge Media Player Box (Android 13 / Linux, Quad-Core 2.0GHz, 4GB RAM, 32GB eMMC, Wi-Fi 6 + RJ45)", "10 Units", "$145.00", "$1,450.00"),
         ("3.0", "55\" Ultra-High Brightness Commercial Display Panel (4K UHD, 700 nits, 24/7 Run-Time rated, Slim Bezel)", "10 Units", "$750.00", "$7,500.00"),
         ("4.0", "Heavy-Duty VESA Wall Mount Brackets & High-Speed 4K HDMI 2.1 Shielded Cabling", "10 Sets", "$45.00", "$450.00"),
         ("5.0", "On-site Hardware Provisioning, Screen Mounting, Network Configuration & Initial Pairing", "1 Job", "$650.00", "$650.00"),
         ("6.0", "Custom Layout Template Design & Brand Media Vault Setup", "1 Package", "$400.00", "$400.00"),
-        ("7.0", "Annual Maintenance Contract (AMC) & 24/7 SLA Priority Technical Support Hotline", "1 Year", "$950.00", "$950.00")
+        ("7.0", "Annual Maintenance Contract (AMC) and Technical Support", "1 Year", "$950.00", "$950.00")
     ]
 
     for row_idx, data in enumerate(boq_data, start=1):
@@ -341,12 +343,12 @@ def create_full_proposal_document():
     add_h1("Commercial Terms & Conditions (For Clients)", "📜")
     
     terms = [
-        ("1. Service Level Agreement (SLA)", "OmniSign Cloud guarantees 99.9% uptime for the cloud CMS infrastructure. In the event of unscheduled downtime exceeding 0.1% per calendar month, pro-rated service credits will be issued to the client."),
+        ("1. Service Level Agreement (SLA)", "Availability targets, support hours, service credits and measurement methods are subject to a separately agreed SLA after commissioning."),
         ("2. Media Intellectual Property & Ownership", "The client retains 100% full ownership and intellectual property rights over all uploaded media assets, video commercials, logos, and promotional content. OmniSign will not use or distribute client assets without prior written consent."),
-        ("3. Offline Playback Guarantee", "Edge hardware media players are provisioned with local storage caching. In the event of an ISP network outage, displays will continue broadcasting cached playlists without interruption."),
+        ("3. Connection Recovery", "The browser player retries after an interrupted connection. Offline media requirements and acceptance tests can be agreed separately."),
         ("4. Payment Schedule", "Turnkey commercial terms: 50% mobilization advance upon project confirmation, 30% upon hardware delivery and screen mounting, and 20% post successful go-live testing and handover."),
         ("5. Hardware Warranty & Replacement", "All hardware edge player boxes and commercial display panels include a 1-year comprehensive on-site replacement warranty against manufacturing defects."),
-        ("6. Public Safety & Emergency Override", "The client acknowledges that authorized system operators retain the right to trigger instant emergency evacuation or public safety notices over the screen network in accordance with municipal guidelines.")
+        ("6. Priority Notices", "Authorized administrators can send a priority notice to paired screens. Delivery depends on active browser players and network availability.")
     ]
 
     for title, text in terms:
@@ -382,13 +384,8 @@ def create_full_proposal_document():
 
     # Save Document
     output_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "OmniSign_Enterprise_Commercial_Proposal_and_BOQ.docx"))
-    try:
-        doc.save(output_path)
-        print(f"Successfully generated: {output_path}")
-    except PermissionError:
-        alt_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "OmniSign_Enterprise_Commercial_Proposal_and_BOQ_v2.docx"))
-        doc.save(alt_path)
-        print(f"File was open in Word. Successfully saved to updated copy: {alt_path}")
+    doc.save(output_path)
+    print(f"Successfully generated: {output_path}")
 
 if __name__ == "__main__":
     create_full_proposal_document()

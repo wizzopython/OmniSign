@@ -11,12 +11,15 @@ import {
 import { TimelineCalendar } from './TimelineCalendar';
 import { Modal } from '../common/Modal';
 import { DAYS_OF_WEEK } from '../../utils/helpers';
-import { TargetType } from '../../types/signage';
+import type { ScheduleEvent } from '../../types/signage';
+import { localDate } from '../../utils/playback';
 
 export const ScheduleManager: React.FC = () => {
   const { 
     schedules, 
     layouts, 
+    screens,
+    showToast,
     addSchedule, 
     updateSchedule, 
     deleteSchedule 
@@ -24,24 +27,35 @@ export const ScheduleManager: React.FC = () => {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [name, setName] = useState('');
-  const [layoutId, setLayoutId] = useState(layouts[0]?.id || 'lay-001');
-  const [targetGroup, setTargetGroup] = useState('Flagship Stores');
+  const [layoutId, setLayoutId] = useState(layouts[0]?.id || '');
+  const [targetGroup, setTargetGroup] = useState('');
+  const [startDate, setStartDate] = useState(() => localDate(new Date()));
+  const [endDate, setEndDate] = useState(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 30);
+    return localDate(date);
+  });
+  const [priority, setPriority] = useState<ScheduleEvent['priority']>('standard');
   const [startTime, setStartTime] = useState('08:00');
   const [endTime, setEndTime] = useState('22:00');
   const [selectedDays, setSelectedDays] = useState<number[]>([1, 2, 3, 4, 5]);
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    const chosenLayout = layouts.find(layout => layout.id === layoutId) || layouts[0];
+    if (!name.trim() || !chosenLayout || !selectedDays.length || endDate < startDate || endTime === startTime) {
+      showToast('Check the schedule', 'Choose a layout, an active day, a valid date range and distinct start and end times.', 'warning');
+      return;
+    }
 
     addSchedule({
       name,
-      layoutId,
-      targetType: 'group',
-      targets: [targetGroup],
-      priority: 'standard',
-      startDate: '2026-09-01',
-      endDate: '2026-12-31',
+      layoutId: chosenLayout.id,
+      targetType: targetGroup ? 'group' : 'all',
+      targets: targetGroup ? [targetGroup] : [],
+      priority,
+      startDate,
+      endDate,
       startTime,
       endTime,
       daysOfWeek: selectedDays,
@@ -200,7 +214,7 @@ export const ScheduleManager: React.FC = () => {
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Layout</label>
               <select
-                value={layoutId}
+                value={layouts.find(layout => layout.id === layoutId)?.id || layouts[0]?.id || ''}
                 onChange={e => setLayoutId(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-900 text-xs focus:border-blue-600 focus:outline-none"
               >
@@ -212,21 +226,36 @@ export const ScheduleManager: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Target Group</label>
-              <input
-                type="text"
+              <select
                 value={targetGroup}
                 onChange={e => setTargetGroup(e.target.value)}
-                placeholder="Flagship Stores"
                 className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-900 text-xs"
-              />
+              >
+                <option value="">All displays</option>
+                {[...new Set(screens.map(screen => screen.group))].map(group => <option key={group}>{group}</option>)}
+              </select>
             </div>
           </div>
 
+          <div className="grid grid-cols-2 gap-3">
+            <label className="space-y-1 text-xs font-semibold text-slate-700">
+              <span>Start date</span>
+              <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} required
+                className="block w-full rounded-lg border border-slate-200 px-3 py-2" />
+            </label>
+            <label className="space-y-1 text-xs font-semibold text-slate-700">
+              <span>End date</span>
+              <input type="date" value={endDate} min={startDate} onChange={e => setEndDate(e.target.value)} required
+                className="block w-full rounded-lg border border-slate-200 px-3 py-2" />
+            </label>
+          </div>
+          <p className="text-xs text-slate-500">Times follow the TV browser’s local time zone.</p>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Start Time</label>
               <input
                 type="time"
+                required
                 value={startTime}
                 onChange={e => setStartTime(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-900 text-xs"
@@ -236,12 +265,23 @@ export const ScheduleManager: React.FC = () => {
               <label className="block text-xs font-semibold text-slate-700 mb-1">End Time</label>
               <input
                 type="time"
+                required
                 value={endTime}
                 onChange={e => setEndTime(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-900 text-xs"
               />
             </div>
           </div>
+          <label className="block space-y-1 text-xs font-semibold text-slate-700">
+            <span>Priority</span>
+            <select value={priority} onChange={e => setPriority(e.target.value as ScheduleEvent['priority'])}
+              className="block w-full rounded-lg border border-slate-200 px-3 py-2">
+              <option value="emergency">Emergency</option>
+              <option value="high_yield">High yield</option>
+              <option value="standard">Standard</option>
+              <option value="remnant_fill">Remnant fill</option>
+            </select>
+          </label>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Active Days</label>

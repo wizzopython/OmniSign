@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { AssetType } from '../../types/signage';
 import { uploadFileToS3 } from '../../utils/s3Upload';
+import { mediaAccept, uploadValidationError } from '../../utils/uploadPolicy';
 
 interface MediaUploaderProps {
   isOpen: boolean;
@@ -62,6 +63,13 @@ export const MediaUploader: React.FC<MediaUploaderProps> = ({ isOpen, onClose })
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const error = uploadValidationError(file.type, file.size);
+    if (error) {
+      showToast('Invalid media file', error, 'warning');
+      e.target.value = '';
+      setSelectedFile(null);
+      return;
+    }
     setSelectedFile(file);
     if (!name.trim()) {
       setName(file.name.replace(/\.[^/.]+$/, ''));
@@ -103,7 +111,7 @@ export const MediaUploader: React.FC<MediaUploaderProps> = ({ isOpen, onClose })
         sizeBytes: fileSize,
         dimensions,
         durationSec: Number(durationSec) || 10,
-        tags: [selectedFile ? 'Wizzo S3' : 'Uploaded', 'Active']
+        tags: [selectedFile ? 'Cloud upload' : 'Linked media', 'Active']
       });
 
       setName('');
@@ -135,20 +143,20 @@ export const MediaUploader: React.FC<MediaUploaderProps> = ({ isOpen, onClose })
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*,video/*"
+            accept={mediaAccept}
             onChange={handleFileChange}
             className="hidden"
           />
           {selectedFile ? (
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
               <FileCheck2 className="w-5 h-5 text-emerald-600" />
-              <span>{selectedFile.name} ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB) — Ready for Wizzo S3</span>
+          <span>{selectedFile.name} ({(selectedFile.size / 1_000_000).toFixed(2)} MB)</span>
             </div>
           ) : (
             <>
               <UploadCloud className="w-7 h-7 text-blue-600 mb-1" />
-              <span className="text-xs font-bold text-slate-800">Click to select Image or Video for Wizzo S3</span>
-              <span className="text-[11px] text-slate-500 mt-0.5">JPG, PNG, WebP, MP4 (Max 50MB) • Uploads to s3.wizzo.in</span>
+              <span className="text-xs font-bold text-slate-800">Choose an image or video</span>
+              <span className="text-[11px] text-slate-500 mt-0.5">JPG, PNG, WebP or MP4 (up to 50 MB)</span>
             </>
           )}
         </div>

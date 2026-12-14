@@ -9,7 +9,23 @@ import {
 } from 'lucide-react';
 
 export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = () => {
-  const { analytics, showToast } = useSignage();
+  const { analytics, showToast, isCloud, screens } = useSignage();
+
+  if (isCloud) return (
+    <section className="space-y-4">
+      <h1 className="text-xl font-bold text-slate-900">Display connectivity</h1>
+      <p className="text-sm text-slate-600">{analytics.onlineScreens} of {analytics.totalScreens} displays online</p>
+      <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white px-4">
+        {screens.map(screen => (
+          <li key={screen.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+            <span className="font-semibold">{screen.name}</span>
+            <span className="text-slate-600">{screen.status === 'online' ? `Last check-in ${screen.lastHeartbeat}` : 'Offline'}</span>
+          </li>
+        ))}
+        {!screens.length && <li className="py-3 text-sm text-slate-500">Add a display to see its connection status.</li>}
+      </ul>
+    </section>
+  );
 
   const proofOfPlayLogs = [
     { id: 'pop-1', time: '12:30', screenName: 'NYC Flagship - Video Wall', layout: '3-Zone Retail Showcase', asset: 'Summer Luxe Collection 4K', plays: 1420 },

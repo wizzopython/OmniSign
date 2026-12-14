@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { getStatusBadge } from '../../utils/helpers';
 import { uploadFileToS3 } from '../../utils/s3Upload';
+import { mediaAccept } from '../../utils/uploadPolicy';
 
 interface ScreenDetailsDrawerProps {
   screen: DeviceScreen | null;
@@ -56,7 +57,9 @@ export const ScreenDetailsDrawer: React.FC<ScreenDetailsDrawerProps> = ({
     layouts,
     assets,
     addAsset,
-    showToast
+    showToast,
+    isCloud,
+    requestPairCode
   } = useSignage();
 
   const [volume, setVolume] = useState(80);
@@ -75,6 +78,8 @@ export const ScreenDetailsDrawer: React.FC<ScreenDetailsDrawerProps> = ({
   const [quickType, setQuickType] = useState<'video' | 'image'>('video');
   const [quickUrl, setQuickUrl] = useState('');
   const [isQuickUploading, setIsQuickUploading] = useState(false);
+  const [pairing, setPairing] = useState(false);
+  const [code, setCode] = useState<{ screenId: string; value: string }>();
 
   useEffect(() => {
     if (!screen) return;
@@ -96,9 +101,25 @@ export const ScreenDetailsDrawer: React.FC<ScreenDetailsDrawerProps> = ({
   const currentLayout = layouts.find(l => l.id === assignedLayoutId);
   const permanentUrl = `${window.location.origin}/tv/${screen.id}`;
 
-  const handleCopyPermanentUrl = () => {
-    navigator.clipboard?.writeText(permanentUrl);
-    showToast('Permanent TV Link Copied', permanentUrl, 'success');
+  const handleCopyPermanentUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(permanentUrl);
+      showToast('Permanent TV Link Copied', permanentUrl, 'success');
+    } catch {
+      showToast('Could not copy the link', 'Select and copy the TV URL from the panel.', 'warning');
+    }
+  };
+
+  const handlePairCode = async () => {
+    setPairing(true);
+    try {
+      const result = await requestPairCode(screen.id);
+      setCode({ screenId: screen.id, value: result.code });
+    } catch (error) {
+      showToast('Could not generate a code', error instanceof Error ? error.message : 'Try again.', 'error');
+    } finally {
+      setPairing(false);
+    }
   };
 
   const handleAddClipFromVault = () => {
@@ -131,7 +152,7 @@ export const ScreenDetailsDrawer: React.FC<ScreenDetailsDrawerProps> = ({
         sizeBytes: file.size,
         dimensions: '1920x1080',
         durationSec: Math.max(1, Number(newClipDuration) || 10),
-        tags: ['Wizzo S3']
+        tags: ['Cloud upload']
       });
       setClips(prev => [
         ...prev,
@@ -230,6 +251,7 @@ export const ScreenDetailsDrawer: React.FC<ScreenDetailsDrawerProps> = ({
 
               <button
                 onClick={onClose}
+                aria-label="Close TV settings"
                 className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors"
               >
                 <X className="w-5 h-5" />
@@ -277,6 +299,16 @@ export const ScreenDetailsDrawer: React.FC<ScreenDetailsDrawerProps> = ({
               <div className="px-2.5 py-1.5 rounded bg-white border border-blue-100 font-mono text-[11px] text-slate-800 truncate">
                 {permanentUrl}
               </div>
+              {isCloud && (
+                <div className="space-y-1">
+                  <button type="button" onClick={handlePairCode} disabled={pairing} className="rounded border border-blue-200 bg-white px-2 py-1 text-xs font-bold text-blue-800 disabled:opacity-50">
+                    {pairing ? 'Generating…' : 'Generate pairing code'}
+                  </button>
+                  {code?.screenId === screen.id && <p role="status" className="text-xs text-blue-900">
+                    Enter <strong className="font-mono">{code.value}</strong> on the TV within 10 minutes.
+                  </p>}
+                </div>
+              )}
             </div>
 
             {/* Playback Mode Switcher */}
@@ -371,7 +403,7 @@ export const ScreenDetailsDrawer: React.FC<ScreenDetailsDrawerProps> = ({
                       <label className="flex items-center justify-center gap-2 p-2 rounded-lg border border-dashed border-blue-300 bg-blue-50/60 hover:bg-blue-50 cursor-pointer text-xs font-semibold text-blue-700">
                         <input
                           type="file"
-                          accept="image/*,video/*"
+                          accept={mediaAccept}
                           onChange={handleQuickS3File}
                           disabled={isQuickUploading}
                           className="hidden"
@@ -384,7 +416,7 @@ export const ScreenDetailsDrawer: React.FC<ScreenDetailsDrawerProps> = ({
                         ) : (
                           <>
                             <UploadCloud className="w-3.5 h-3.5" />
-                            <span>Upload Image/Video to Wizzo S3</span>
+                          <span>Upload image or MP4 (up to 50 MB)</span>
                           </>
                         )}
                       </label>
@@ -432,7 +464,7 @@ export const ScreenDetailsDrawer: React.FC<ScreenDetailsDrawerProps> = ({
                 {/* Active Clips List */}
                 {clips.length === 0 ? (
                   <div className="p-3 rounded-lg bg-white border border-dashed border-slate-300 text-center text-[11px] text-slate-500">
-                    No clips added yet. Add clips above and click <strong>Save & Push to TV</strong>.
+                    Add clips above, then select <strong>Save TV settings</strong>.
                   </div>
                 ) : (
                   <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
@@ -611,7 +643,7 @@ export const ScreenDetailsDrawer: React.FC<ScreenDetailsDrawerProps> = ({
               className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors"
             >
               <Save className="w-4 h-4" />
-              <span>Save & Push Instantly to TV</span>
+              <span>Save TV settings</span>
             </button>
 
             <div className="grid grid-cols-3 gap-2">
@@ -639,7 +671,7 @@ export const ScreenDetailsDrawer: React.FC<ScreenDetailsDrawerProps> = ({
                 className="flex items-center justify-center gap-1 py-2 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
               >
                 <RotateCw className="w-3.5 h-3.5 text-amber-600" />
-                <span>Reboot</span>
+                <span>{isCloud ? 'Restart player' : 'Reboot'}</span>
               </button>
             </div>
 

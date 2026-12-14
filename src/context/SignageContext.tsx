@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import {
   DeviceScreen,
   MediaAsset,
@@ -23,6 +23,15 @@ import {
   INITIAL_AUDIT_LOGS,
   INITIAL_ANALYTICS
 } from '../mock/initialData';
+import { apiRequest } from '../utils/api';
+import { matchesTarget } from '../utils/playback';
+import { emptyWorkspace } from '../utils/workspace';
+import { readLegacyWorkspace, useWorkspace, type CloudSession } from './useWorkspace';
+
+const demoWorkspace = {
+  screens: INITIAL_SCREENS, assets: INITIAL_ASSETS, layouts: INITIAL_LAYOUTS, playlists: INITIAL_PLAYLISTS,
+  schedules: INITIAL_SCHEDULES, deployments: INITIAL_DEPLOYMENTS, auditLogs: INITIAL_AUDIT_LOGS,
+};
 
 export interface ToastMessage {
   id: string;
@@ -52,8 +61,12 @@ interface SignageContextType {
   selectedLayout: LayoutCanvas | null;
   setSelectedLayout: (layout: LayoutCanvas | null) => void;
   loadScenarioPreset: (scenario: 'retail' | 'restaurant' | 'corporate' | 'emergency') => void;
-  isAuthenticated: boolean;
-  setIsAuthenticated: (val: boolean) => void;
+  isCloud: boolean;
+  saveStatus: 'saved' | 'saving' | 'retrying';
+  hasLegacyWorkspace: boolean;
+  importLegacyWorkspace: () => Promise<void>;
+  requestPairCode: (screenId: string) => Promise<{ code: string; expiresIn: number }>;
+  signOut: () => Promise<void>;
   setCurrentUserRole: (role: UserRole) => void;
   showToast: (title: string, message: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
   dismissToast: (id: string) => void;
@@ -92,58 +105,75 @@ interface SignageContextType {
 
 const SignageContext = createContext<SignageContextType | undefined>(undefined);
 
-export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Load from localStorage or defaults
-  const [screens, setScreens] = useState<DeviceScreen[]>(() => {
-    const saved = localStorage.getItem('omnisign_screens');
-    return saved ? JSON.parse(saved) : INITIAL_SCREENS;
+export const SignageProvider: React.FC<{
+  children: React.ReactNode;
+  session?: CloudSession;
+  onSignOut?: () => void;
+}> = ({ children, session, onSignOut }) => {
+  const [initial] = useState(() => session?.workspace || readLegacyWorkspace(demoWorkspace));
+  const [legacy] = useState(() => session ? readLegacyWorkspace(emptyWorkspace) : emptyWorkspace);
+  const isCloud = Boolean(session);
+  const { workspace, setCollection, update, flush, online, saveStatus } = useWorkspace(initial, session, (message, unauthorized) => {
+    showToast(unauthorized ? 'Sign-in required' : 'Cloud save conflict', message, 'warning');
   });
+  const screens = isCloud ? workspace.screens.map(screen => ({
+    ...screen,
+    status: online[screen.id] ? 'online' as const : 'offline' as const,
+    lastHeartbeat: online[screen.id] ? new Date(online[screen.id]!).toLocaleString() : 'Waiting for the TV player',
+  })) : workspace.screens;
+  const { assets, layouts, playlists, schedules, deployments, auditLogs } = workspace;
+  const setScreens = setCollection('screens');
+  const setAssets = setCollection('assets');
+  const setLayouts = setCollection('layouts');
+  const setSchedules = setCollection('schedules');
+  const setDeployments = setCollection('deployments');
+  const setAuditLogs = setCollection('auditLogs');
+  const users = session ? [session.user] : INITIAL_USERS;
+  const onlineScreens = screens.filter(screen => screen.status === 'online').length;
+  const analytics: NetworkAnalytics = {
+    ...INITIAL_ANALYTICS,
+    totalScreens: screens.length,
+    onlineScreens,
+    uptimePercent: screens.length ? Number((100 * onlineScreens / screens.length).toFixed(1)) : 0,
+    ...(isCloud ? { totalImpressions: 0, bandwidthUsedGb: 0 } : {}),
+  };
+  const [currentUser, setCurrentUser] = useState<UserAccount>(() => session?.user || INITIAL_USERS[0]);
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [selectedScreenId, selectScreen] = useState<string | null>(null);
+  const [selectedLayoutId, selectLayout] = useState<string | null>(null);
+  const selectedScreen = screens.find(screen => screen.id === selectedScreenId) || null;
+  const selectedLayout = layouts.find(layout => layout.id === selectedLayoutId) || null;
+  const setSelectedScreen = (screen: DeviceScreen | null) => selectScreen(screen?.id ?? null);
+  const setSelectedLayout = (layout: LayoutCanvas | null) => selectLayout(layout?.id ?? null);
+  const hasLegacyWorkspace = isCloud && Object.values(workspace).every(value => value.length === 0) &&
+    Object.values(legacy).some(value => value.length > 0);
 
-  const [assets, setAssets] = useState<MediaAsset[]>(() => {
-    const saved = localStorage.getItem('omnisign_assets');
-    return saved ? JSON.parse(saved) : INITIAL_ASSETS;
-  });
+  const importLegacyWorkspace = async () => {
+    if (!hasLegacyWorkspace) return;
+    update(legacy);
+    await flush();
+    showToast('Browser data imported', 'Screens, media and layouts have been saved to the cloud.', 'success');
+  };
 
-  const [layouts, setLayouts] = useState<LayoutCanvas[]>(() => {
-    const saved = localStorage.getItem('omnisign_layouts');
-    return saved ? JSON.parse(saved) : INITIAL_LAYOUTS;
-  });
+  const requestPairCode = async (screenId: string) => {
+    await flush();
+    return apiRequest<{ code: string; expiresIn: number }>('pair-code', { screenId });
+  };
 
-  const [playlists] = useState<Playlist[]>(() => {
-    const saved = localStorage.getItem('omnisign_playlists');
-    return saved ? JSON.parse(saved) : INITIAL_PLAYLISTS;
-  });
-
-  const [schedules, setSchedules] = useState<ScheduleEvent[]>(() => {
-    const saved = localStorage.getItem('omnisign_schedules');
-    return saved ? JSON.parse(saved) : INITIAL_SCHEDULES;
-  });
-
-  const [deployments, setDeployments] = useState<DeploymentLog[]>(() => {
-    const saved = localStorage.getItem('omnisign_deployments');
-    return saved ? JSON.parse(saved) : INITIAL_DEPLOYMENTS;
-  });
-
-  const [users, setUsers] = useState<UserAccount[]>(() => {
-    const saved = localStorage.getItem('omnisign_users');
-    return saved ? JSON.parse(saved) : INITIAL_USERS;
-  });
-
-  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(() => {
-    const saved = localStorage.getItem('omnisign_audit');
-    return saved ? JSON.parse(saved) : INITIAL_AUDIT_LOGS;
-  });
-
-  const [analytics, setAnalytics] = useState<NetworkAnalytics>(INITIAL_ANALYTICS);
-
-  // App UI State
-  const [currentUser, setCurrentUser] = useState<UserAccount>(INITIAL_USERS[0]);
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
-  const [selectedScreen, setSelectedScreen] = useState<DeviceScreen | null>(null);
-  const [selectedLayout, setSelectedLayout] = useState<LayoutCanvas | null>(null);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
+  const signOut = async () => {
+    try {
+      await flush().catch(error => {
+        if (error?.status !== 401) throw error;
+      });
+      await apiRequest('logout', {});
+      onSignOut?.();
+    } catch (error) {
+      showToast('Sign out failed', error instanceof Error ? error.message : 'Try again.', 'error');
+    }
+  };
 
   const loadScenarioPreset = (scenario: 'retail' | 'restaurant' | 'corporate' | 'emergency') => {
+    if (isCloud || !layouts.length) return;
     if (scenario === 'retail') {
       const retailLayout = layouts.find(l => l.aspectRatio === '16:9') || layouts[0];
       setScreens(prev => prev.map(s => ({
@@ -175,117 +205,6 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Check URL query parameters for standalone player route (e.g. ?view=player&screen=scr-001)
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const viewParam = params.get('view');
-    const screenParam = params.get('screen');
-
-    if (viewParam === 'player') {
-      setActiveTab('player');
-      if (screenParam) {
-        const found = screens.find(s => s.id === screenParam || s.pairingCode === screenParam);
-        if (found) setSelectedScreen(found);
-      }
-    }
-  }, []);
-
-  const isRemoteSyncRef = useRef(false);
-  const broadcastChannelRef = useRef<BroadcastChannel | null>(null);
-
-  // Cross-tab real-time sync (BroadcastChannel + localStorage storage event)
-  useEffect(() => {
-    if (typeof BroadcastChannel !== 'undefined') {
-      const channel = new BroadcastChannel('omnisign_sync');
-      broadcastChannelRef.current = channel;
-      channel.onmessage = (event) => {
-        const { key, data } = event.data || {};
-        if (!key || !data) return;
-        isRemoteSyncRef.current = true;
-        if (key === 'omnisign_screens') setScreens(data);
-        if (key === 'omnisign_assets') setAssets(data);
-        if (key === 'omnisign_layouts') setLayouts(data);
-        setTimeout(() => {
-          isRemoteSyncRef.current = false;
-        }, 0);
-      };
-    }
-
-    const handleStorage = (e: StorageEvent) => {
-      if (!e.newValue) return;
-      try {
-        const parsed = JSON.parse(e.newValue);
-        isRemoteSyncRef.current = true;
-        if (e.key === 'omnisign_screens') setScreens(parsed);
-        if (e.key === 'omnisign_assets') setAssets(parsed);
-        if (e.key === 'omnisign_layouts') setLayouts(parsed);
-        setTimeout(() => {
-          isRemoteSyncRef.current = false;
-        }, 0);
-      } catch {
-        // Ignore malformed JSON
-      }
-    };
-
-    window.addEventListener('storage', handleStorage);
-    return () => {
-      window.removeEventListener('storage', handleStorage);
-      broadcastChannelRef.current?.close();
-    };
-  }, []);
-
-  // Save changes to localStorage & broadcast to open TV tabs
-  useEffect(() => {
-    localStorage.setItem('omnisign_screens', JSON.stringify(screens));
-    if (!isRemoteSyncRef.current) {
-      broadcastChannelRef.current?.postMessage({ key: 'omnisign_screens', data: screens });
-    }
-  }, [screens]);
-
-  useEffect(() => {
-    localStorage.setItem('omnisign_assets', JSON.stringify(assets));
-    if (!isRemoteSyncRef.current) {
-      broadcastChannelRef.current?.postMessage({ key: 'omnisign_assets', data: assets });
-    }
-  }, [assets]);
-
-  useEffect(() => {
-    localStorage.setItem('omnisign_layouts', JSON.stringify(layouts));
-    if (!isRemoteSyncRef.current) {
-      broadcastChannelRef.current?.postMessage({ key: 'omnisign_layouts', data: layouts });
-    }
-  }, [layouts]);
-
-  useEffect(() => {
-    localStorage.setItem('omnisign_schedules', JSON.stringify(schedules));
-  }, [schedules]);
-
-  useEffect(() => {
-    localStorage.setItem('omnisign_deployments', JSON.stringify(deployments));
-  }, [deployments]);
-
-  useEffect(() => {
-    localStorage.setItem('omnisign_users', JSON.stringify(users));
-  }, [users]);
-
-  useEffect(() => {
-    localStorage.setItem('omnisign_audit', JSON.stringify(auditLogs));
-  }, [auditLogs]);
-
-  // Update online/offline stats dynamically
-  useEffect(() => {
-    const online = screens.filter(s => s.status === 'online').length;
-    const offline = screens.filter(s => s.status === 'offline').length;
-    setAnalytics(prev => ({
-      ...prev,
-      totalScreens: screens.length,
-      onlineScreens: online,
-      offlineScreens: offline,
-      uptimePercent: screens.length ? Number(((online / screens.length) * 100).toFixed(1)) : 100
-    }));
-  }, [screens]);
-
-  // Toast System
   const showToast = (title: string, message: string, type: 'info' | 'success' | 'warning' | 'error' = 'info') => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`;
     setToasts(prev => [...prev, { id, title, message, type }]);
@@ -304,7 +223,7 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const formatted = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
     
     const newLog: AuditLogItem = {
-      id: `aud-${Date.now()}`,
+      id: `aud-${crypto.randomUUID()}`,
       timestamp: formatted,
       userId: currentUser.id,
       userName: currentUser.name,
@@ -319,6 +238,7 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const setCurrentUserRole = (role: UserRole) => {
+    if (isCloud) return;
     const found = users.find(u => u.role === role) || {
       ...currentUser,
       role
@@ -328,15 +248,8 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const resetAllToDefaults = () => {
-    localStorage.clear();
-    setScreens(INITIAL_SCREENS);
-    setAssets(INITIAL_ASSETS);
-    setLayouts(INITIAL_LAYOUTS);
-    setSchedules(INITIAL_SCHEDULES);
-    setDeployments(INITIAL_DEPLOYMENTS);
-    setUsers(INITIAL_USERS);
-    setAuditLogs(INITIAL_AUDIT_LOGS);
-    setAnalytics(INITIAL_ANALYTICS);
+    if (isCloud) return;
+    update(demoWorkspace);
     setSelectedScreen(null);
     setSelectedLayout(null);
     showToast('System Reset', 'All data restored to factory demo state.', 'success');
@@ -348,14 +261,14 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const m = s.id.match(/^scr-(\d+)$/);
       return m ? Math.max(max, parseInt(m[1], 10)) : max;
     }, 0);
-    const newId = `scr-${String(maxNum + 1).padStart(3, '0')}`;
+    const newId = `scr-${crypto.randomUUID()}`;
     const code = `${Math.floor(100 + Math.random() * 900)}-${Math.floor(100 + Math.random() * 900)}`;
     
     const newScreen: DeviceScreen = {
       id: newId,
       name: screenData.name || `TV Display #${maxNum + 1}`,
-      pairingCode: screenData.pairingCode || code,
-      status: 'online',
+      pairingCode: isCloud ? '' : screenData.pairingCode || code,
+      status: isCloud ? 'offline' : 'online',
       location: screenData.location || 'HQ Lobby',
       department: screenData.department || 'Operations',
       group: screenData.group || 'Default Group',
@@ -370,12 +283,12 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       storageTotalGb: 32.0,
       temperatureC: 41.2,
       lastHeartbeat: 'Just now',
-      assignedLayoutId: screenData.assignedLayoutId || layouts[0]?.id || 'lay-001',
+      assignedLayoutId: screenData.assignedLayoutId || layouts[0]?.id || '',
       volume: screenData.volume !== undefined ? screenData.volume : 80,
       brightness: screenData.brightness !== undefined ? screenData.brightness : 90,
       screenshotUrl: screenData.screenshotUrl || 'https://images.unsplash.com/photo-1555421689-491a97ff2040?auto=format&fit=crop&w=800&q=80',
       tags: screenData.tags || ['New Display', 'Signage'],
-      playbackMode: screenData.playbackMode || 'playlist',
+      playbackMode: screenData.playbackMode || 'layout',
       playlistClips: screenData.playlistClips || [],
       loopPlaylist: screenData.loopPlaylist !== undefined ? screenData.loopPlaylist : true,
       overlay: screenData.overlay || {
@@ -395,11 +308,13 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const updateScreen = (id: string, updates: Partial<DeviceScreen>) => {
-    setScreens(prev => prev.map(s => s.id === id ? { ...s, ...updates, lastHeartbeat: 'Just now' } : s));
-    if (selectedScreen && selectedScreen.id === id) {
-      setSelectedScreen(prev => prev ? { ...prev, ...updates, lastHeartbeat: 'Just now' } : null);
-    }
-    showToast('Saved & Synced to TV', 'Changes pushed instantly to the TV player.', 'success');
+    setScreens(prev => prev.map(screen => {
+      if (screen.id !== id) return screen;
+      const changesAssignment = (updates.assignedLayoutId !== undefined && updates.assignedLayoutId !== screen.assignedLayoutId) ||
+        (updates.playbackMode !== undefined && updates.playbackMode !== screen.playbackMode);
+      return { ...screen, ...updates, ...(changesAssignment ? { activeDeploymentId: undefined } : {}) };
+    }));
+    showToast('Screen settings updated', isCloud ? 'Connected TVs pick up saved changes on the next check.' : 'Settings saved in this browser.', 'success');
   };
 
   const deleteScreen = (id: string) => {
@@ -416,6 +331,11 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const screen = screens.find(s => s.id === id);
     if (!screen) return;
 
+    if (isCloud) {
+      updateScreen(id, { playerRestartId: crypto.randomUUID() });
+      addAuditLog('Restart Player', screen.name, 'Requested a restart of the TV browser player');
+      return;
+    }
     updateScreen(id, { status: 'syncing', cpuUsage: 90, lastHeartbeat: 'Rebooting...' });
     showToast('Reboot Signal Sent', `Restart command dispatched to ${screen.name}`, 'info');
 
@@ -430,6 +350,11 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const screen = screens.find(s => s.id === id);
     if (!screen) return;
 
+    if (isCloud) {
+      updateScreen(id, { playerRefreshId: crypto.randomUUID() });
+      addAuditLog('Refresh Player', screen.name, 'Requested a reload of the TV playback view');
+      return;
+    }
     updateScreen(id, { status: 'syncing', lastHeartbeat: 'Syncing assets...' });
     showToast('Payload Dispatched', `Force sync initiated for ${screen.name}`, 'info');
 
@@ -474,7 +399,7 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Asset Actions
   const addAsset = (assetData: Omit<MediaAsset, 'id' | 'uploadedAt'>): MediaAsset => {
-    const newId = `ast-${String(assets.length + 1).padStart(3, '0')}`;
+    const newId = `ast-${crypto.randomUUID()}`;
     const today = new Date().toISOString().split('T')[0];
 
     const newAsset: MediaAsset = {
@@ -491,6 +416,12 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const deleteAsset = (id: string) => {
     const asset = assets.find(a => a.id === id);
+    if (screens.some(screen => screen.playlistClips?.some(clip => clip.assetId === id)) ||
+        layouts.some(layout => layout.zones.some(zone => zone.contentId === id)) ||
+        playlists.some(playlist => playlist.items.some(item => item.assetId === id))) {
+      showToast('Asset in use', 'Remove this asset from the layouts or playlists that use it first.', 'warning');
+      return;
+    }
     setAssets(prev => prev.filter(a => a.id !== id));
     if (asset) {
       addAuditLog('Delete Asset', asset.name, `Asset removed from library`);
@@ -500,7 +431,7 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Layout Actions
   const addLayout = (layoutData: Omit<LayoutCanvas, 'id' | 'createdAt' | 'updatedAt'>): LayoutCanvas => {
-    const newId = `lay-${String(layouts.length + 1).padStart(3, '0')}`;
+    const newId = `lay-${crypto.randomUUID()}`;
     const today = new Date().toISOString().split('T')[0];
 
     const newLayout: LayoutCanvas = {
@@ -519,14 +450,17 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const updateLayout = (id: string, updates: Partial<LayoutCanvas>) => {
     const today = new Date().toISOString().split('T')[0];
     setLayouts(prev => prev.map(l => l.id === id ? { ...l, ...updates, updatedAt: today } : l));
-    if (selectedLayout && selectedLayout.id === id) {
-      setSelectedLayout(prev => prev ? { ...prev, ...updates, updatedAt: today } : null);
-    }
     showToast('Layout Updated', 'Canvas changes saved.', 'success');
   };
 
   const deleteLayout = (id: string) => {
     const layout = layouts.find(l => l.id === id);
+    if (screens.some(screen => screen.assignedLayoutId === id) || schedules.some(schedule => schedule.layoutId === id) ||
+        deployments.some(deployment => deployment.status === 'completed' && Object.values(deployment.previousAssignments || {})
+          .some(assignment => assignment.assignedLayoutId === id))) {
+      showToast('Layout in use', 'Change the display or schedule assignment before deleting this layout. Saved rollback layouts must be retained.', 'warning');
+      return;
+    }
     setLayouts(prev => prev.filter(l => l.id !== id));
     if (selectedLayout?.id === id) setSelectedLayout(null);
     if (layout) {
@@ -537,7 +471,7 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Schedule Actions
   const addSchedule = (scheduleData: Omit<ScheduleEvent, 'id'>) => {
-    const newId = `sch-${String(schedules.length + 1).padStart(3, '0')}`;
+    const newId = `sch-${crypto.randomUUID()}`;
     const newSchedule: ScheduleEvent = {
       ...scheduleData,
       id: newId
@@ -562,80 +496,74 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  // Deploy Action
   const deployLayout = async (layoutId: string, targetType: TargetType, targets: string[]) => {
-    const layout = layouts.find(l => l.id === layoutId);
-    if (!layout) return;
-
-    let targetedScreens: DeviceScreen[] = [];
-    if (targetType === 'all') {
-      targetedScreens = screens;
-    } else if (targetType === 'screen') {
-      targetedScreens = screens.filter(s => targets.includes(s.id));
-    } else if (targetType === 'group') {
-      targetedScreens = screens.filter(s => targets.includes(s.group));
-    } else if (targetType === 'tag') {
-      targetedScreens = screens.filter(s => s.tags.some(t => targets.includes(t)));
+    const layout = layouts.find(item => item.id === layoutId);
+    const targeted = screens.filter(screen => matchesTarget(screen, targetType, targets));
+    if (!layout || !targeted.length) {
+      showToast('No deployment created', 'Select a layout and at least one registered display.', 'warning');
+      return;
     }
-
-    const version = `v2.${deployments.length + 5}.0`;
     const now = new Date();
-    const formatted = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-
-    const newDep: DeploymentLog = {
-      id: `dep-${Date.now()}`,
-      timestamp: formatted,
+    const id = `dep-${crypto.randomUUID()}`;
+    const assignments = Object.fromEntries(targeted.map(screen => [screen.id, {
+      assignedLayoutId: screen.assignedLayoutId,
+      playbackMode: screen.playbackMode,
+      activeDeploymentId: screen.activeDeploymentId,
+    }]));
+    const newDeployment: DeploymentLog = {
+      id, layoutId, layoutName: layout.name, timestamp: now.toLocaleString(),
       publishedBy: currentUser.name,
-      layoutName: layout.name,
-      layoutId: layout.id,
-      targetSummary: `${targetType.toUpperCase()}: ${targets.length ? targets.join(', ') : 'All Fleet Screens'} (${targetedScreens.length} displays)`,
-      totalDisplaysTargeted: targetedScreens.length,
-      targetScreenIds: targetedScreens.map(s => s.id),
-      status: 'deploying',
-      version
+      targetSummary: `${targetType.toUpperCase()}: ${targets.join(', ') || 'All Fleet Screens'} (${targeted.length} displays)`,
+      totalDisplaysTargeted: targeted.length,
+      targetScreenIds: targeted.map(screen => screen.id),
+      status: 'completed',
+      version: `v-${id.slice(4, 12)}`,
+      previousAssignments: assignments,
     };
-
-    setDeployments(prev => [newDep, ...prev]);
-    showToast('Publishing Deployment', `Deploying "${layout.name}" to ${targetedScreens.length} screen(s)...`, 'info');
-
-    // Simulate instant deployment propagation
-    setScreens(prev => prev.map(s => {
-      if (targetedScreens.some(ts => ts.id === s.id)) {
-        return {
-          ...s,
-          assignedLayoutId: layout.id,
-          status: 'syncing'
-        };
-      }
-      return s;
+    update(previous => ({
+      ...previous,
+      deployments: [newDeployment, ...previous.deployments],
+      screens: previous.screens.map(screen => Object.prototype.hasOwnProperty.call(assignments, screen.id) ? {
+        ...screen, assignedLayoutId: layout.id, playbackMode: 'layout', activeDeploymentId: id,
+      } : screen),
     }));
-
-    // Complete deployment
-    setTimeout(() => {
-      setScreens(prev => prev.map(s => {
-        if (targetedScreens.some(ts => ts.id === s.id)) {
-          return {
-            ...s,
-            status: 'online',
-            lastHeartbeat: 'Just now'
-          };
-        }
-        return s;
-      }));
-
-      setDeployments(prev => prev.map(d => d.id === newDep.id ? { ...d, status: 'completed' } : d));
-      addAuditLog('Deploy Layout', layout.name, `Pushed ${version} to ${targetedScreens.length} displays successfully`);
-      showToast('Deployment Succeeded', `All ${targetedScreens.length} screens are now rendering "${layout.name}".`, 'success');
-    }, 2200);
+    addAuditLog('Deploy Layout', layout.name, `Assigned layout to ${targeted.length} display(s)`);
+    try {
+      await flush();
+      showToast('Deployment saved', 'Connected TVs pick up the assignment on their next check.', 'success');
+    } catch {
+      showToast('Deployment needs attention', 'Check the cloud save status before verifying playback.', 'warning');
+    }
   };
 
-  const rollbackDeployment = (deploymentId: string) => {
-    const dep = deployments.find(d => d.id === deploymentId);
-    if (!dep) return;
-
-    setDeployments(prev => prev.map(d => d.id === deploymentId ? { ...d, status: 'rolled_back' } : d));
-    addAuditLog('Rollback Deployment', dep.layoutName, `Rolled back publication ${dep.version}`, 'warning');
-    showToast('Deployment Rolled Back', `Version ${dep.version} has been rolled back.`, 'warning');
+  const rollbackDeployment = async (deploymentId: string) => {
+    const deployment = deployments.find(item => item.id === deploymentId);
+    const previousAssignments = deployment?.previousAssignments;
+    if (!deployment || deployment.status !== 'completed' || !previousAssignments) {
+      showToast('Rollback unavailable', 'This deployment has no saved previous configuration.', 'warning');
+      return;
+    }
+    const targeted = screens.filter(screen => deployment.targetScreenIds.includes(screen.id));
+    if (!targeted.length || targeted.some(screen => screen.activeDeploymentId !== deployment.id)) {
+      showToast('Rollback unavailable', 'A newer assignment or manual change is active. Roll back the newer deployment first.', 'warning');
+      return;
+    }
+    update(previous => ({
+      ...previous,
+      screens: previous.screens.map(screen => {
+        if (!targeted.some(target => target.id === screen.id)) return screen;
+        const assignment = previousAssignments[screen.id];
+        return { ...screen, ...assignment, playbackMode: assignment.playbackMode, activeDeploymentId: assignment.activeDeploymentId };
+      }),
+      deployments: previous.deployments.map(item => item.id === deploymentId ? { ...item, status: 'rolled_back' } : item),
+    }));
+    addAuditLog('Rollback Deployment', deployment.layoutName, `Restored the previous assignment to ${targeted.length} display(s)`);
+    try {
+      await flush();
+      showToast('Rollback saved', 'The previous playback settings were restored.', 'success');
+    } catch {
+      showToast('Rollback needs attention', 'Check the cloud save status before verifying playback.', 'warning');
+    }
   };
 
   return (
@@ -658,8 +586,12 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setSelectedScreen,
         setSelectedLayout,
         loadScenarioPreset,
-        isAuthenticated,
-        setIsAuthenticated,
+        isCloud,
+        saveStatus,
+        hasLegacyWorkspace,
+        importLegacyWorkspace,
+        requestPairCode,
+        signOut,
         setActiveTab,
         setCurrentUserRole,
         showToast,

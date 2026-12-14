@@ -160,7 +160,7 @@ def create_document():
     c_sub.font.size = Pt(13)
     c_sub.font.color.rgb = RGBColor(203, 213, 225)
 
-    c_desc = cp0.add_run("A unified cloud-native Digital Signage Content Management System (CMS), Multi-Zone Canvas Studio, Daypart Scheduling Engine, and Programmatic Out-of-Home (pDOOH) Ad Network.\n")
+    c_desc = cp0.add_run("A digital signage CMS with multi-zone layouts, daypart scheduling and paired browser TV players.\n")
     c_desc.font.name = "Arial"
     c_desc.font.size = Pt(10)
     c_desc.font.color.rgb = RGBColor(148, 163, 184)
@@ -194,14 +194,14 @@ def create_document():
     # 2. EXECUTIVE SUMMARY & CLIENT PROPOSAL
     # -------------------------------------------------------------
     add_h1("Executive Summary & Business Proposal", "💼")
-    add_body("OmniSign Cloud is an end-to-end digital signage and Programmatic Out-of-Home (pDOOH) advertising platform. In modern business and retail environments, dynamic visual communication drives customer engagement, increases foot-traffic conversion by up to 33%, and creates new recurring advertising revenue streams.")
+    add_body("OmniSign Cloud publishes scheduled layouts and playlists to connected displays. Programmatic advertising and audience measurement can be scoped separately.")
     add_body("This document presents a complete proposal for deploying OmniSign Cloud across your commercial hardware network (LED Billboards, Retail Displays, Kiosks, Airport Totems, and Digital Menu Boards).")
 
     add_callout([
-        "• Centralized Management: Control 1 to 10,000+ screens globally from a single responsive cloud dashboard.",
-        "• High Revenue Potential: Monetize screen downtime with Programmatic Real-Time Bidding (RTB) and targeted brand campaigns.",
-        "• Zero Blackout Resilience: Intelligent offline edge caching ensures screens keep playing even if internet disconnects.",
-        "• 100% Verified Proof-of-Play: Automated cryptographic logs prove exact broadcast delivery for billing and auditing."
+        "• Centralized Management: Manage paired displays from one dashboard and validate the intended fleet size during commissioning.",
+        "• Campaign Scheduling: Organize and publish scheduled brand campaigns by display group.",
+        "• Connection Recovery: The player keeps its current configuration while retrying the cloud service.",
+        "• Deployment History: Review what was published and which displays were targeted."
     ], title="CORE VALUE PROPOSITIONS FOR YOUR BUSINESS", bg_hex="EFF6FF", border_hex="2563EB")
 
     # -------------------------------------------------------------
@@ -210,10 +210,10 @@ def create_document():
     add_h1("Comprehensive Feature Breakdown", "⚙️")
 
     add_h2("1. Smart Hardware Display Fleet Management")
-    add_body("Real-time telemetry and management for all physical displays connected to the network.")
-    add_body(" Displays show pairing codes on boot. Enter the 6-digit PIN on the dashboard to register and provision in under 5 seconds.", "• Instant 6-Digit PIN Pairing: ")
-    add_body(" CPU load, RAM usage, internal temperature (°C), storage capacity (GB), and real-time online/offline heartbeats.", "• Real-Time Hardware Health: ")
-    add_body(" Remotely trigger hardware reboots, force payload synchronizations, or adjust screen brightness and volume.", "• Remote Edge Controls: ")
+    add_body("The dashboard tracks connection heartbeats from paired browser players.")
+    add_body(" Open the display URL on the TV and enter the one-time code generated in the dashboard.", "• One-Time TV Pairing: ")
+    add_body(" A paired browser sends periodic heartbeats while connected.", "• Player Connection Status: ")
+    add_body(" Request a browser player restart or refresh and configure playback brightness and volume.", "• Browser Player Controls: ")
     add_body(" Organize screens into logical groups (e.g. 'Highway Billboards', 'Mall Kiosks', 'Flagship Entrance') for targeted batch publishing.", "• Hierarchical Grouping: ")
 
     add_h2("2. Multi-Zone Canvas Studio & Layout Builder")
@@ -222,8 +222,8 @@ def create_document():
     add_body(" Split screens into independent zones (e.g. 70% Video Showcase, 30% Promo Sidebar, 10% Bottom Ticker).", "• Pixel-Perfect Split Zones: ")
     add_body(" Instant access to pre-configured templates for Retail Stores, Cafe Menu Boards, Executive L-Bars, and Transit Terminals.", "• Layout Template Library: ")
 
-    add_h2("3. Dynamic Interactive Live Widgets")
-    add_body("Engage audiences with live real-time dynamic data widgets embedded in canvas zones:")
+    add_h2("3. Canvas Zones and Widgets")
+    add_body("Combine these zones in a single layout.")
     
     # Widget Table
     wtbl = doc.add_table(rows=6, cols=3)
@@ -247,11 +247,11 @@ def create_document():
         r.font.color.rgb = RGBColor(146, 64, 14)
 
     wdata = [
-        ("News Marquee Ticker", "Smooth scrolling text ticker with customizable speed, colors, and live RSS feeds.", "Breaking announcements & special discount alerts."),
-        ("Smart Clock & Date", "Timezone-aware digital and analog world clock widgets.", "Airport terminals, corporate lobbies & wayfinding."),
-        ("Live Weather Feed", "Real-time temperature, condition icons (°C/°F), and forecasts.", "Outdoor LED billboards, transit stops & hotels."),
-        ("Interactive QR Connect", "Dynamic scannable QR codes for mobile coupon/menu downloads.", "Retail checkouts, promotional posters & menus."),
-        ("Digital Menu Boards", "Structured menu lists with category tags, pricing, and dietary badges.", "Restaurants, cafes, food trucks & bistros.")
+        ("Text Ticker", "Scrolling text with adjustable speed and colors.", "Announcements and promotions."),
+        ("Clock & Date", "Digital clock and date based on the display's local time.", "Corporate lobbies and visitor displays."),
+        ("Image Zone", "Image from the media library.", "Menus, posters and offers."),
+        ("Video Zone", "Looping MP4 from the media library.", "Campaigns, product demos and wayfinding."),
+        ("Menu Board", "Configurable item names, prices and descriptions.", "Restaurants, cafés and food courts.")
     ]
 
     for row_idx, data in enumerate(wdata, start=1):
@@ -267,8 +267,8 @@ def create_document():
 
     doc.add_paragraph().paragraph_format.space_after = Pt(8)
 
-    add_h2("4. Media Creative Vault & VAST 4.2 Support")
-    add_body("Central asset repository for storing, categorizing, and optimizing 4K MP4 videos, WebM, PNG, JPEG, dynamic HTML5 banners, and programmatic VAST 4.2 video tags with automated compliance checks.")
+    add_h2("4. Media Creative Vault")
+    add_body("The media library accepts signed uploads up to 50 MB in JPG, PNG, WebP and MP4 format. Confirm media codecs on the target display hardware.")
 
     add_h2("5. Smart Dayparting & Automated Scheduling Engine")
     add_body("Automate content rotation based on time-of-day, day-of-week, and campaign priority.")
@@ -276,22 +276,23 @@ def create_document():
     add_body(" Configure distinct schedules for weekdays vs. weekends across specific display target groups.", "• 7-Day Matrix: ")
     add_body(" Four-tier priority system (Emergency > High Yield > Standard > Remnant Fill).", "• Priority Resolution: ")
 
-    add_h2("6. 1-Click Multi-Screen Publish & Instant Rollback")
-    add_body("Deploy new layouts to 1,000+ displays in milliseconds. All deployment versions are recorded with a 1-click Rollback capability to instantly restore previous layouts if needed.")
+    add_h2("6. Multi-Screen Publishing & Rollback")
+    add_body("Publish to selected displays, groups or tags. Connected players check for changes approximately every five seconds. A recorded deployment can restore its previous active assignment.")
 
     add_h2("7. Live Hardware Player & Standalone Web Player")
-    add_body("Control room emulator mirrors physical screens in real-time. Displays can run standalone in any web browser via the dedicated URL (`?view=player&screen=scr-001`).")
+    add_body("Preview layouts in the dashboard or open /tv/<screen-id> in a supported TV browser. Pair once using a short-lived code from the administrator.")
 
-    add_h2("8. Proof of Play (PoP) & Cryptographic Billing Audit")
-    add_body("Every ad broadcast is logged with timestamps, screen IDs, and duration. Generate MRC-accredited Proof of Play reports for client invoicing.")
+    add_h2("8. Deployment History & Reporting Options")
+    add_body("The dashboard records who published a layout, when and to which screens. Proof of Play and invoicing integrations are separate scope.")
 
     add_h2("9. Emergency Public Safety Alert Takeover")
-    add_body("Instantly override all scheduled advertising with high-visibility emergency evacuation, weather warning, or security notices with a single click.")
+    add_body("Send a priority message to paired displays. The message appears after the player receives an update, subject to the active connection.")
 
     # -------------------------------------------------------------
     # 4. ADVERTISING & DOOH USE CASES
     # -------------------------------------------------------------
     add_h1("Advertising & DOOH Market Applications", "🎯")
+    add_body("These applications illustrate possible deployments. Live feeds, automated triggers and interactive integrations require separate scope.")
     
     use_cases = [
         ("🛣️ Outdoor Highway LED Billboards", "Deliver high-impact 10–30s video loops with weather triggers (e.g. coffee ads when raining, cold beverage ads when >28°C) and automated night dimming."),
@@ -318,10 +319,10 @@ def create_document():
     arch_tbl.columns[1].width = Inches(4.6)
 
     arch_data = [
-        ("Cloud Backend CMS", "High-availability cloud infrastructure with REST APIs, WebSocket real-time event distribution, and secure token authentication."),
-        ("Hardware Player Client", "Lightweight edge player compatible with Android TV, SignageOS, Ubuntu Core, Samsung Tizen, LG webOS, and Windows 11 IoT."),
-        ("Offline Edge Caching", "Media assets are pre-cached locally on hardware storage. If internet connection drops, content continues playing seamlessly without interruption."),
-        ("Security & RBAC", "Strict Role-Based Access Control (Super Admin, Content Manager, Screen Operator, Viewer) with encrypted audit logging.")
+        ("Cloud Backend CMS", "Vercel API routes use persistent Redis workspace data and authenticated admin sessions. Paired displays poll for updates."),
+        ("TV Browser Player", "Browser-based player. Confirm fullscreen support, codecs and connectivity for each proposed model."),
+        ("Connection Recovery", "An open player retries after a temporary outage. Guaranteed offline playback requires separate implementation and acceptance tests."),
+        ("Access Control", "Authenticated administrator access and per-display pairing. Multi-role access can be scoped separately.")
     ]
 
     for i, (k, v) in enumerate(arch_data):

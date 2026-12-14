@@ -33,15 +33,16 @@ export const ScreenList: React.FC<ScreenListProps> = ({
     rebootScreen, 
     syncScreen, 
     selectedScreen,
+    setSelectedScreen,
+    isCloud,
     showToast
   } = useSignage();
 
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
-  const [drawerScreenId, setDrawerScreenId] = useState<string | null>(selectedScreen?.id || null);
 
-  const drawerScreen = drawerScreenId ? screens.find(s => s.id === drawerScreenId) || null : null;
+  const drawerScreen = selectedScreen;
 
   const getPermanentUrl = (screenId: string) => `${window.location.origin}/tv/${screenId}`;
 
@@ -70,7 +71,7 @@ export const ScreenList: React.FC<ScreenListProps> = ({
             Device Fleet Management
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Real-time display telemetry, screen pairing, and remote reboot actions.
+            {isCloud ? 'Display pairing, connection status and browser player controls.' : 'Display pairing and simulated device telemetry.'}
           </p>
         </div>
 
@@ -160,7 +161,7 @@ export const ScreenList: React.FC<ScreenListProps> = ({
                     </span>
 
                     <span className="font-mono text-[10px] font-bold text-slate-800 bg-white/90 backdrop-blur-md px-2 py-0.5 rounded shadow-xs">
-                      PIN: {screen.pairingCode}
+                      {isCloud ? screen.id : `PIN: ${screen.pairingCode}`}
                     </span>
                   </div>
 
@@ -173,7 +174,7 @@ export const ScreenList: React.FC<ScreenListProps> = ({
                 <div className="p-4 flex-1 flex flex-col justify-between">
                   <div>
                     <h3 
-                      onClick={() => setDrawerScreenId(screen.id)}
+                      onClick={() => setSelectedScreen(screen)}
                       className="text-xs font-bold text-slate-900 hover:text-blue-600 cursor-pointer transition-colors line-clamp-1"
                       title={screen.name}
                     >
@@ -215,10 +216,10 @@ export const ScreenList: React.FC<ScreenListProps> = ({
 
                     <div className="mt-2 p-2 rounded-lg bg-slate-50 border border-slate-100 text-[11px] flex items-center justify-between">
                       <span className="text-slate-500">
-                        {screen.playlistClips?.length ? 'Ad Playlist:' : 'Layout:'}
+                        {screen.playbackMode !== 'layout' && screen.playlistClips?.length ? 'Ad Playlist:' : 'Layout:'}
                       </span>
                       <span className="font-semibold text-slate-800 truncate max-w-[160px] flex items-center gap-1">
-                        {screen.playlistClips?.length ? (
+                        {screen.playbackMode !== 'layout' && screen.playlistClips?.length ? (
                           <>
                             <Film className="w-3 h-3 text-emerald-600" />
                             {screen.playlistClips.length} clip(s) looping
@@ -229,14 +230,14 @@ export const ScreenList: React.FC<ScreenListProps> = ({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 text-[11px] my-2.5">
+                    {!isCloud && <div className="grid grid-cols-2 gap-2 text-[11px] my-2.5">
                       <div className="p-1.5 rounded bg-slate-50 border border-slate-100 text-slate-600 text-center">
                         <span>CPU: <strong className="text-slate-900">{screen.cpuUsage}%</strong></span>
                       </div>
                       <div className="p-1.5 rounded bg-slate-50 border border-slate-100 text-slate-600 text-center">
                         <span>Temp: <strong className="text-slate-900">{screen.temperatureC}°C</strong></span>
                       </div>
-                    </div>
+                    </div>}
                   </div>
 
                   {/* Actions Footer */}
@@ -254,7 +255,7 @@ export const ScreenList: React.FC<ScreenListProps> = ({
                       <button
                         onClick={() => rebootScreen(screen.id)}
                         className="p-1 text-slate-500 hover:text-rose-600 hover:bg-slate-100 rounded"
-                        title="Reboot"
+                        title={isCloud ? 'Restart player' : 'Reboot'}
                       >
                         <RotateCw className="w-3.5 h-3.5" />
                       </button>
@@ -266,7 +267,7 @@ export const ScreenList: React.FC<ScreenListProps> = ({
                         <ExternalLink className="w-3.5 h-3.5" />
                       </button>
                       <button
-                        onClick={() => setDrawerScreenId(screen.id)}
+                        onClick={() => setSelectedScreen(screen)}
                         className="px-2 py-1 text-slate-700 hover:text-blue-700 bg-slate-100 hover:bg-blue-50 rounded font-semibold flex items-center gap-1"
                         title="Configure Clips, Timers & Overlay"
                       >
@@ -303,7 +304,7 @@ export const ScreenList: React.FC<ScreenListProps> = ({
                   <tr key={screen.id} className="hover:bg-slate-50 transition-colors">
                     <td className="py-3 px-4">
                       <div className="font-bold text-slate-900">{screen.name}</div>
-                      <span className="font-mono text-[10px] text-slate-500">PIN: {screen.pairingCode}</span>
+                      <span className="font-mono text-[10px] text-slate-500">{isCloud ? screen.id : `PIN: ${screen.pairingCode}`}</span>
                     </td>
                     <td className="py-3 px-4">
                       <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold border ${badge.badgeClass}`}>
@@ -313,7 +314,7 @@ export const ScreenList: React.FC<ScreenListProps> = ({
                     </td>
                     <td className="py-3 px-4 text-slate-600">{screen.location}</td>
                     <td className="py-3 px-4 font-medium text-slate-800">{layout?.name || 'Default'}</td>
-                    <td className="py-3 px-4 text-slate-600 font-mono text-[11px]">{screen.os.split(' ')[0]} • {screen.cpuUsage}% CPU</td>
+                    <td className="py-3 px-4 text-slate-600 font-mono text-[11px]">{isCloud ? screen.resolution : `${screen.os.split(' ')[0]} • ${screen.cpuUsage}% CPU`}</td>
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button onClick={() => syncScreen(screen.id)} className="p-1 text-slate-500 hover:text-blue-600">
@@ -338,7 +339,7 @@ export const ScreenList: React.FC<ScreenListProps> = ({
       {/* Drawer */}
       <ScreenDetailsDrawer
         screen={drawerScreen}
-        onClose={() => setDrawerScreenId(null)}
+        onClose={() => setSelectedScreen(null)}
         onOpenPlayer={onOpenPlayer}
       />
     </div>

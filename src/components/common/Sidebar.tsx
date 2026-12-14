@@ -25,7 +25,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenPairingModal }) => {
     assets, 
     layouts, 
     schedules, 
-    analytics 
+    analytics,
+    isCloud
   } = useSignage();
 
   const navSections = [
@@ -152,7 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenPairingModal }) => {
             className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold transition-colors"
           >
             <PlusCircle className="w-3.5 h-3.5 text-blue-600" />
-            <span>Pair Display PIN</span>
+            <span>Add display</span>
           </button>
         </div>
       </div>
@@ -185,9 +186,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenPairingModal }) => {
           </div>
           <div className="bg-white p-1.5 rounded-lg border border-slate-200">
             <span className="text-xs font-bold text-blue-600 block font-mono">
-              {analytics.bandwidthUsedGb} GB
+              {isCloud ? analytics.totalScreens - analytics.onlineScreens : `${analytics.bandwidthUsedGb} GB`}
             </span>
-            <span className="text-[9px] text-slate-500 uppercase font-semibold">Mesh</span>
+            <span className="text-[9px] text-slate-500 uppercase font-semibold">{isCloud ? 'Offline' : 'Mesh'}</span>
           </div>
         </div>
       </div>

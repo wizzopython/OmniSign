@@ -27,12 +27,13 @@ export const HardwarePlayer: React.FC<HardwarePlayerProps> = ({
     screens, 
     layouts, 
     assets, 
+    isCloud,
     rebootScreen, 
     syncScreen 
   } = useSignage();
 
   const [selectedScreenId, setSelectedScreenId] = useState<string>(
-    initialScreen?.id || screens[0]?.id || 'scr-001'
+    initialScreen?.id || screens[0]?.id || ''
   );
   const [showBezel, setShowBezel] = useState(true);
   const [forceOrientation, setForceOrientation] = useState<'auto' | 'landscape' | 'portrait'>('auto');
@@ -44,11 +45,11 @@ export const HardwarePlayer: React.FC<HardwarePlayerProps> = ({
   const activeLayout = customLayout || layouts.find(l => l.id === currentScreen?.assignedLayoutId) || layouts[0];
 
   const orientation = forceOrientation === 'auto'
-    ? (currentScreen?.orientation || activeLayout?.aspectRatio === '9:16' ? 'portrait' : 'landscape')
+    ? (currentScreen?.orientation || (activeLayout?.aspectRatio === '9:16' ? 'portrait' : 'landscape'))
     : forceOrientation;
 
   const isPortrait = orientation === 'portrait';
-  const badge = getStatusBadge(currentScreen.status);
+  const badge = currentScreen && getStatusBadge(currentScreen.status);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -67,10 +68,11 @@ export const HardwarePlayer: React.FC<HardwarePlayerProps> = ({
             <Tv className="w-4 h-4 text-blue-600" />
             <span>Screen:</span>
             <select
-              value={selectedScreenId}
+              value={currentScreen?.id || ''}
               onChange={e => setSelectedScreenId(e.target.value)}
               className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 text-xs font-bold focus:outline-none focus:border-blue-600"
             >
+              {!screens.length && <option value="">No registered displays</option>}
               {screens.map(s => (
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}
@@ -103,21 +105,21 @@ export const HardwarePlayer: React.FC<HardwarePlayerProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <button
+          {currentScreen && <button
             onClick={() => syncScreen(currentScreen.id)}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold"
           >
             <RefreshCw className="w-3.5 h-3.5 text-blue-600" />
             <span>Sync</span>
-          </button>
+          </button>}
 
-          <button
+          {currentScreen && <button
             onClick={() => rebootScreen(currentScreen.id)}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold"
           >
             <RotateCw className="w-3.5 h-3.5 text-amber-600" />
-            <span>Reboot</span>
-          </button>
+            <span>{isCloud ? 'Restart player' : 'Reboot'}</span>
+          </button>}
 
           <button
             onClick={toggleFullscreen}
@@ -147,7 +149,7 @@ export const HardwarePlayer: React.FC<HardwarePlayerProps> = ({
           style={{ backgroundColor: activeLayout?.backgroundColor || '#0f172a' }}
         >
           {/* Emergency Alert Overlay */}
-          {currentScreen.emergencyAlertActive && (
+          {currentScreen?.emergencyAlertActive && (
             <div className="absolute inset-0 z-50 bg-rose-900/95 flex flex-col items-center justify-center p-6 text-center text-white">
               <AlertTriangle className="w-12 h-12 text-white mb-2 animate-bounce" />
               <h2 className="text-xl font-bold uppercase tracking-wider">
@@ -160,6 +162,7 @@ export const HardwarePlayer: React.FC<HardwarePlayerProps> = ({
           )}
 
           {/* Zones Layer */}
+          {!activeLayout && <p className="absolute inset-0 grid place-items-center text-sm text-slate-300">Create a layout to preview it here.</p>}
           {activeLayout?.zones.map(zone => (
             <div
               key={zone.id}
@@ -179,8 +182,8 @@ export const HardwarePlayer: React.FC<HardwarePlayerProps> = ({
 
           {/* Clean HUD Pill in player */}
           <div className="absolute bottom-2 left-2 right-2 z-40 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-lg text-[9px] text-white flex items-center justify-between pointer-events-none">
-            <span className="font-bold truncate max-w-[150px]">{currentScreen.name}</span>
-            <span className="font-mono text-emerald-400 font-bold">ONLINE</span>
+            <span className="font-bold truncate max-w-[150px]">{currentScreen?.name || 'Layout preview'}</span>
+            {badge && <span className="font-mono font-bold">{badge.label}</span>}
           </div>
         </div>
 

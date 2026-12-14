@@ -50,6 +50,16 @@ export interface DeviceScreen {
   playlistClips?: TvClipItem[];
   loopPlaylist?: boolean;
   overlay?: TvOverlayConfig;
+  activeDeploymentId?: string;
+  playerRestartId?: string;
+  playerRefreshId?: string;
+}
+
+export interface PlayerManifest {
+  screen: DeviceScreen;
+  assets: MediaAsset[];
+  layouts: LayoutCanvas[];
+  schedules: ScheduleEvent[];
 }
 
 export interface MediaAsset {
@@ -125,6 +135,11 @@ export interface DeploymentLog {
   timestamp: string;
   status: 'completed' | 'pending' | 'rolled_back' | 'deploying';
   totalDisplaysTargeted: number;
+  previousAssignments?: Record<string, {
+    assignedLayoutId: string;
+    playbackMode?: DeviceScreen['playbackMode'];
+    activeDeploymentId?: string;
+  }>;
 }
 
 export interface UserAccount {

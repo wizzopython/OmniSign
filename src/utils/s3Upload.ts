@@ -1,49 +1,27 @@
-const WIZZO_STORAGE_API = 'https://storage-api.wizzo.in';
-const WIZZO_API_KEY = 'wizzo_storage_api_key_xyz_1234';
-const WIZZO_CUSTOMER = 'omnisign';
+import { apiRequest } from './api';
+import { uploadValidationError } from './uploadPolicy';
 
 export interface S3UploadResult {
   publicUrl: string;
-  fileId: string;
   thumbnailUrl?: string;
 }
 
-export async function uploadFileToS3(file: File, folder = 'media'): Promise<S3UploadResult> {
-  const formData = new FormData();
-  formData.append('customer', WIZZO_CUSTOMER);
-  formData.append('folder', folder);
-  formData.append('file', file);
+export async function uploadFileToS3(file: File, folder: 'media' | 'tv-clips' = 'media'): Promise<S3UploadResult> {
+  const error = uploadValidationError(file.type, file.size);
+  if (error) throw new Error(error);
 
-  const res = await fetch(`${WIZZO_STORAGE_API}/upload`, {
+  const signed = await apiRequest<{ url: string; fields: Record<string, string>; publicUrl: string }>(
+    'presign', { folder, type: file.type, size: file.size },
+  );
+  const form = new FormData();
+  for (const [name, value] of Object.entries(signed.fields)) form.append(name, value);
+  form.append('file', file);
+  const response = await fetch(signed.url, {
     method: 'POST',
-    headers: {
-      'x-api-key': WIZZO_API_KEY
-    },
-    body: formData
+    body: form,
+    credentials: 'omit',
+    signal: AbortSignal.timeout(120_000),
   });
-
-  if (!res.ok) {
-    let errMsg = `Wizzo Storage upload failed (${res.status})`;
-    try {
-      const errData = await res.json();
-      if (errData?.error || errData?.message) {
-        errMsg = errData.error || errData.message;
-      }
-    } catch {
-      // ignore non-JSON error
-    }
-    throw new Error(errMsg);
-  }
-
-  const data = await res.json();
-  if (!data?.success || !data?.url) {
-    throw new Error(data?.error || 'Upload did not return a valid file URL.');
-  }
-
-  const isImage = file.type.startsWith('image/');
-  return {
-    publicUrl: data.url,
-    fileId: data.fileId,
-    thumbnailUrl: isImage && data.fileId ? `${WIZZO_STORAGE_API}/thumbnail/${data.fileId}` : undefined
-  };
+  if (!response.ok) throw new Error(`Media storage rejected the upload (HTTP ${response.status}).`);
+  return { publicUrl: signed.publicUrl };
 }
