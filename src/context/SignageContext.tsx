@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import {
   DeviceScreen,
   MediaAsset,
@@ -190,17 +190,70 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, []);
 
-  // Save changes to localStorage
+  const isRemoteSyncRef = useRef(false);
+  const broadcastChannelRef = useRef<BroadcastChannel | null>(null);
+
+  // Cross-tab real-time sync (BroadcastChannel + localStorage storage event)
+  useEffect(() => {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel('omnisign_sync');
+      broadcastChannelRef.current = channel;
+      channel.onmessage = (event) => {
+        const { key, data } = event.data || {};
+        if (!key || !data) return;
+        isRemoteSyncRef.current = true;
+        if (key === 'omnisign_screens') setScreens(data);
+        if (key === 'omnisign_assets') setAssets(data);
+        if (key === 'omnisign_layouts') setLayouts(data);
+        setTimeout(() => {
+          isRemoteSyncRef.current = false;
+        }, 0);
+      };
+    }
+
+    const handleStorage = (e: StorageEvent) => {
+      if (!e.newValue) return;
+      try {
+        const parsed = JSON.parse(e.newValue);
+        isRemoteSyncRef.current = true;
+        if (e.key === 'omnisign_screens') setScreens(parsed);
+        if (e.key === 'omnisign_assets') setAssets(parsed);
+        if (e.key === 'omnisign_layouts') setLayouts(parsed);
+        setTimeout(() => {
+          isRemoteSyncRef.current = false;
+        }, 0);
+      } catch {
+        // Ignore malformed JSON
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      broadcastChannelRef.current?.close();
+    };
+  }, []);
+
+  // Save changes to localStorage & broadcast to open TV tabs
   useEffect(() => {
     localStorage.setItem('omnisign_screens', JSON.stringify(screens));
+    if (!isRemoteSyncRef.current) {
+      broadcastChannelRef.current?.postMessage({ key: 'omnisign_screens', data: screens });
+    }
   }, [screens]);
 
   useEffect(() => {
     localStorage.setItem('omnisign_assets', JSON.stringify(assets));
+    if (!isRemoteSyncRef.current) {
+      broadcastChannelRef.current?.postMessage({ key: 'omnisign_assets', data: assets });
+    }
   }, [assets]);
 
   useEffect(() => {
     localStorage.setItem('omnisign_layouts', JSON.stringify(layouts));
+    if (!isRemoteSyncRef.current) {
+      broadcastChannelRef.current?.postMessage({ key: 'omnisign_layouts', data: layouts });
+    }
   }, [layouts]);
 
   useEffect(() => {
@@ -291,12 +344,16 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Screen Actions
   const addScreen = (screenData: Partial<DeviceScreen>): DeviceScreen => {
-    const newId = `scr-${String(screens.length + 1).padStart(3, '0')}`;
+    const maxNum = screens.reduce((max, s) => {
+      const m = s.id.match(/^scr-(\d+)$/);
+      return m ? Math.max(max, parseInt(m[1], 10)) : max;
+    }, 0);
+    const newId = `scr-${String(maxNum + 1).padStart(3, '0')}`;
     const code = `${Math.floor(100 + Math.random() * 900)}-${Math.floor(100 + Math.random() * 900)}`;
     
     const newScreen: DeviceScreen = {
       id: newId,
-      name: screenData.name || `Signage Display #${screens.length + 1}`,
+      name: screenData.name || `TV Display #${maxNum + 1}`,
       pairingCode: screenData.pairingCode || code,
       status: 'online',
       location: screenData.location || 'HQ Lobby',
@@ -317,21 +374,32 @@ export const SignageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       volume: screenData.volume !== undefined ? screenData.volume : 80,
       brightness: screenData.brightness !== undefined ? screenData.brightness : 90,
       screenshotUrl: screenData.screenshotUrl || 'https://images.unsplash.com/photo-1555421689-491a97ff2040?auto=format&fit=crop&w=800&q=80',
-      tags: screenData.tags || ['New Display', 'Signage']
+      tags: screenData.tags || ['New Display', 'Signage'],
+      playbackMode: screenData.playbackMode || 'playlist',
+      playlistClips: screenData.playlistClips || [],
+      loopPlaylist: screenData.loopPlaylist !== undefined ? screenData.loopPlaylist : true,
+      overlay: screenData.overlay || {
+        enabled: false,
+        text: '⚡ LIVE DIGITAL SIGNAGE BROADCAST',
+        position: 'bottom',
+        backgroundColor: '#0f172a',
+        textColor: '#ffffff',
+        showClock: true
+      }
     };
 
     setScreens(prev => [newScreen, ...prev]);
-    addAuditLog('Pair Screen', newScreen.name, `New display hardware linked via pairing code ${newScreen.pairingCode}`);
-    showToast('Screen Paired', `${newScreen.name} registered to fleet successfully.`, 'success');
+    addAuditLog('Add TV', newScreen.name, `TV registered with permanent URL /tv/${newId}`);
+    showToast('TV Added', `${newScreen.name} is ready at /tv/${newId}`, 'success');
     return newScreen;
   };
 
   const updateScreen = (id: string, updates: Partial<DeviceScreen>) => {
-    setScreens(prev => prev.map(s => s.id === id ? { ...s, ...updates } : s));
+    setScreens(prev => prev.map(s => s.id === id ? { ...s, ...updates, lastHeartbeat: 'Just now' } : s));
     if (selectedScreen && selectedScreen.id === id) {
-      setSelectedScreen(prev => prev ? { ...prev, ...updates } : null);
+      setSelectedScreen(prev => prev ? { ...prev, ...updates, lastHeartbeat: 'Just now' } : null);
     }
-    showToast('Device Updated', 'Hardware settings saved.', 'info');
+    showToast('Saved & Synced to TV', 'Changes pushed instantly to the TV player.', 'success');
   };
 
   const deleteScreen = (id: string) => {

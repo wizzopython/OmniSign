@@ -9,7 +9,10 @@ import {
   RefreshCw, 
   MapPin, 
   Sliders, 
-  ExternalLink
+  ExternalLink,
+  Copy,
+  Tv,
+  Film
 } from 'lucide-react';
 import { DeviceScreen } from '../../types/signage';
 import { getStatusBadge } from '../../utils/helpers';
@@ -29,13 +32,24 @@ export const ScreenList: React.FC<ScreenListProps> = ({
     layouts, 
     rebootScreen, 
     syncScreen, 
-    selectedScreen 
+    selectedScreen,
+    showToast
   } = useSignage();
 
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
-  const [drawerScreen, setDrawerScreen] = useState<DeviceScreen | null>(selectedScreen);
+  const [drawerScreenId, setDrawerScreenId] = useState<string | null>(selectedScreen?.id || null);
+
+  const drawerScreen = drawerScreenId ? screens.find(s => s.id === drawerScreenId) || null : null;
+
+  const getPermanentUrl = (screenId: string) => `${window.location.origin}/tv/${screenId}`;
+
+  const handleCopyLink = (screenId: string) => {
+    const url = getPermanentUrl(screenId);
+    navigator.clipboard?.writeText(url);
+    showToast('Permanent TV Link Copied', url, 'success');
+  };
 
   const filteredScreens = screens.filter(screen => {
     const matchesStatus = statusFilter === 'all' || screen.status === statusFilter;
@@ -65,7 +79,7 @@ export const ScreenList: React.FC<ScreenListProps> = ({
           className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors shrink-0"
         >
           <PlusCircle className="w-4 h-4" />
-          <span>Pair Display PIN</span>
+          <span>Add TV</span>
         </button>
       </div>
 
@@ -159,7 +173,7 @@ export const ScreenList: React.FC<ScreenListProps> = ({
                 <div className="p-4 flex-1 flex flex-col justify-between">
                   <div>
                     <h3 
-                      onClick={() => setDrawerScreen(screen)}
+                      onClick={() => setDrawerScreenId(screen.id)}
                       className="text-xs font-bold text-slate-900 hover:text-blue-600 cursor-pointer transition-colors line-clamp-1"
                       title={screen.name}
                     >
@@ -170,10 +184,48 @@ export const ScreenList: React.FC<ScreenListProps> = ({
                       <span className="truncate">{screen.location}</span>
                     </p>
 
-                    <div className="mt-2.5 p-2 rounded-lg bg-slate-50 border border-slate-100 text-[11px] flex items-center justify-between">
-                      <span className="text-slate-500">Layout:</span>
-                      <span className="font-semibold text-slate-800 truncate max-w-[170px]">
-                        {layout?.name || 'Default'}
+                    {/* Permanent TV URL Row */}
+                    <div className="mt-2.5 p-2 rounded-lg bg-blue-50/70 border border-blue-100 text-[11px] flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Tv className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <span className="font-mono text-[10px] font-semibold text-blue-900 truncate">
+                          /tv/{screen.id}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={() => handleCopyLink(screen.id)}
+                          className="p-1 rounded bg-white hover:bg-blue-100 text-blue-700 border border-blue-200"
+                          title="Copy Permanent TV Link"
+                        >
+                          <Copy className="w-3 h-3" />
+                        </button>
+                        <a
+                          href={`/tv/${screen.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-1.5 py-0.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold flex items-center gap-1"
+                          title="Open Permanent TV Player in New Tab"
+                        >
+                          <ExternalLink className="w-2.5 h-2.5" />
+                          <span>Open TV</span>
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="mt-2 p-2 rounded-lg bg-slate-50 border border-slate-100 text-[11px] flex items-center justify-between">
+                      <span className="text-slate-500">
+                        {screen.playlistClips?.length ? 'Ad Playlist:' : 'Layout:'}
+                      </span>
+                      <span className="font-semibold text-slate-800 truncate max-w-[160px] flex items-center gap-1">
+                        {screen.playlistClips?.length ? (
+                          <>
+                            <Film className="w-3 h-3 text-emerald-600" />
+                            {screen.playlistClips.length} clip(s) looping
+                          </>
+                        ) : (
+                          layout?.name || 'Default'
+                        )}
                       </span>
                     </div>
 
@@ -214,11 +266,12 @@ export const ScreenList: React.FC<ScreenListProps> = ({
                         <ExternalLink className="w-3.5 h-3.5" />
                       </button>
                       <button
-                        onClick={() => setDrawerScreen(screen)}
-                        className="p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded"
-                        title="Settings"
+                        onClick={() => setDrawerScreenId(screen.id)}
+                        className="px-2 py-1 text-slate-700 hover:text-blue-700 bg-slate-100 hover:bg-blue-50 rounded font-semibold flex items-center gap-1"
+                        title="Configure Clips, Timers & Overlay"
                       >
-                        <Sliders className="w-3.5 h-3.5" />
+                        <Sliders className="w-3 h-3" />
+                        <span>Configure</span>
                       </button>
                     </div>
                   </div>
@@ -285,7 +338,7 @@ export const ScreenList: React.FC<ScreenListProps> = ({
       {/* Drawer */}
       <ScreenDetailsDrawer
         screen={drawerScreen}
-        onClose={() => setDrawerScreen(null)}
+        onClose={() => setDrawerScreenId(null)}
         onOpenPlayer={onOpenPlayer}
       />
     </div>

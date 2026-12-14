@@ -14,6 +14,7 @@ import { EmergencyAlertModal } from './components/schedules/EmergencyAlertModal'
 import { DeploymentCenter } from './components/publish/DeploymentCenter';
 import { HardwarePlayer } from './components/player/HardwarePlayer';
 import { PlayerEmulator } from './components/player/PlayerEmulator';
+import { StandaloneTvPlayer } from './components/player/StandaloneTvPlayer';
 import { UserManagement } from './components/rbac/UserManagement';
 import { AnalyticsDashboard } from './components/analytics/AnalyticsDashboard';
 import { DeviceScreen, LayoutCanvas } from './types/signage';
@@ -162,10 +163,19 @@ const AppContent: React.FC = () => {
   );
 };
 
+function getStandaloneTvId(): string | null {
+  const pathMatch = window.location.pathname.match(/^\/tv\/([^/]+)\/?$/);
+  if (pathMatch?.[1]) return decodeURIComponent(pathMatch[1]);
+  const params = new URLSearchParams(window.location.search);
+  return params.get('tv');
+}
+
 export default function App() {
+  const standaloneTvId = getStandaloneTvId();
+
   return (
     <SignageProvider>
-      <AppContent />
+      {standaloneTvId ? <StandaloneTvPlayer screenId={standaloneTvId} /> : <AppContent />}
     </SignageProvider>
   );
 }

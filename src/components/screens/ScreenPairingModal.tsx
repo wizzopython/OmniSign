@@ -58,8 +58,8 @@ export const ScreenPairingModal: React.FC<ScreenPairingModalProps> = ({ isOpen, 
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Pair Display Hardware"
-      subtitle="Enter the 6-digit connection PIN to link your physical display to the CMS"
+      title="Add TV Display"
+      subtitle="Register a TV to generate its permanent player URL (never changes)"
       maxWidth="xl"
     >
       <form onSubmit={handlePairSubmit} className="space-y-4">
@@ -185,7 +185,7 @@ export const ScreenPairingModal: React.FC<ScreenPairingModalProps> = ({ isOpen, 
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors"
           >
             <Check className="w-4 h-4" />
-            <span>Complete Pairing</span>
+            <span>Add TV & Generate Link</span>
           </button>
         </div>
       </form>

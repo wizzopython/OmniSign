@@ -5,6 +5,21 @@ export type UserRole = 'super_admin' | 'content_manager' | 'operator' | 'viewer'
 export type TargetType = 'all' | 'group' | 'screen' | 'tag';
 export type ZoneContentType = 'video' | 'image' | 'media' | 'ticker' | 'clock' | 'weather' | 'menu' | 'qr';
 
+export interface TvClipItem {
+  id: string;
+  assetId: string;
+  durationSec: number;
+}
+
+export interface TvOverlayConfig {
+  enabled: boolean;
+  text: string;
+  position: 'top' | 'bottom';
+  backgroundColor: string;
+  textColor: string;
+  showClock?: boolean;
+}
+
 export interface DeviceScreen {
   id: string;
   name: string;
@@ -31,6 +46,10 @@ export interface DeviceScreen {
   tags: string[];
   emergencyAlertActive?: boolean;
   emergencyAlertMessage?: string;
+  playbackMode?: 'playlist' | 'layout';
+  playlistClips?: TvClipItem[];
+  loopPlaylist?: boolean;
+  overlay?: TvOverlayConfig;
 }
 
 export interface MediaAsset {
