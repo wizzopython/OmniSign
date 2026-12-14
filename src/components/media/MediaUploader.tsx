@@ -1,13 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useSignage } from '../../context/SignageContext';
 import { Modal } from '../common/Modal';
 import { 
   UploadCloud, 
   Sparkles, 
   Check, 
-  Loader2 
+  Loader2,
+  FileCheck2
 } from 'lucide-react';
 import { AssetType } from '../../types/signage';
+import { uploadFileToS3 } from '../../utils/s3Upload';
 
 interface MediaUploaderProps {
   isOpen: boolean;
@@ -15,7 +17,7 @@ interface MediaUploaderProps {
 }
 
 export const MediaUploader: React.FC<MediaUploaderProps> = ({ isOpen, onClose }) => {
-  const { addAsset } = useSignage();
+  const { addAsset, showToast } = useSignage();
 
   const [name, setName] = useState('');
   const [type, setType] = useState<AssetType>('image');
@@ -23,7 +25,9 @@ export const MediaUploader: React.FC<MediaUploaderProps> = ({ isOpen, onClose })
   const [url, setUrl] = useState('');
   const [dimensions, setDimensions] = useState('1920x1080');
   const [durationSec, setDurationSec] = useState(15);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const samplePresets = [
     {
@@ -55,32 +59,63 @@ export const MediaUploader: React.FC<MediaUploaderProps> = ({ isOpen, onClose })
     setDurationSec(preset.duration);
   };
 
-  const handleUploadSubmit = (e: React.FormEvent) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSelectedFile(file);
+    if (!name.trim()) {
+      setName(file.name.replace(/\.[^/.]+$/, ''));
+    }
+    if (file.type.startsWith('video/')) {
+      setType('video');
+    } else if (file.type.startsWith('image/')) {
+      setType('image');
+    }
+  };
+
+  const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
 
     setIsUploading(true);
 
-    setTimeout(() => {
-      setIsUploading(false);
-      const defaultThumbnail = url || 'https://images.unsplash.com/photo-1555421689-491a97ff2040?auto=format&fit=crop&w=600&q=80';
+    try {
+      let finalUrl = url.trim();
+      let finalThumb = '';
+      let fileSize = type === 'video' ? 38500000 : 2400000;
+
+      if (selectedFile) {
+        const s3Result = await uploadFileToS3(selectedFile, 'media');
+        finalUrl = s3Result.publicUrl;
+        finalThumb = s3Result.thumbnailUrl || '';
+        fileSize = selectedFile.size;
+      }
+
+      const fallbackThumb = 'https://images.unsplash.com/photo-1555421689-491a97ff2040?auto=format&fit=crop&w=600&q=80';
+      const resolvedUrl = finalUrl || fallbackThumb;
 
       addAsset({
-        name,
+        name: name.trim(),
         type,
         category,
-        url: url || defaultThumbnail,
-        thumbnailUrl: defaultThumbnail,
-        sizeBytes: type === 'video' ? 38500000 : 2400000,
+        url: resolvedUrl,
+        thumbnailUrl: type === 'video' ? fallbackThumb : (finalThumb || resolvedUrl),
+        sizeBytes: fileSize,
         dimensions,
         durationSec: Number(durationSec) || 10,
-        tags: ['Uploaded', 'Active']
+        tags: [selectedFile ? 'Wizzo S3' : 'Uploaded', 'Active']
       });
 
       setName('');
       setUrl('');
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       onClose();
-    }, 800);
+    } catch (err: any) {
+      showToast('S3 Upload Failed', err?.message || 'Could not upload file to S3.', 'error');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   return (
@@ -92,6 +127,32 @@ export const MediaUploader: React.FC<MediaUploaderProps> = ({ isOpen, onClose })
       maxWidth="xl"
     >
       <form onSubmit={handleUploadSubmit} className="space-y-4">
+        {/* S3 File Drop / Picker */}
+        <div
+          onClick={() => fileInputRef.current?.click()}
+          className="p-4 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/50 hover:bg-blue-50 cursor-pointer transition-colors flex flex-col items-center justify-center text-center"
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*,video/*"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+          {selectedFile ? (
+            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
+              <FileCheck2 className="w-5 h-5 text-emerald-600" />
+              <span>{selectedFile.name} ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB) — Ready for Wizzo S3</span>
+            </div>
+          ) : (
+            <>
+              <UploadCloud className="w-7 h-7 text-blue-600 mb-1" />
+              <span className="text-xs font-bold text-slate-800">Click to select Image or Video for Wizzo S3</span>
+              <span className="text-[11px] text-slate-500 mt-0.5">JPG, PNG, WebP, MP4 (Max 50MB) • Uploads to s3.wizzo.in</span>
+            </>
+          )}
+        </div>
+
         {/* Presets */}
         <div>
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5 flex items-center gap-1">

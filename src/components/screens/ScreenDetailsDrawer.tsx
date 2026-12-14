@@ -21,9 +21,12 @@ import {
   Clock,
   Repeat,
   Save,
-  Type
+  Type,
+  UploadCloud,
+  Loader2
 } from 'lucide-react';
 import { getStatusBadge } from '../../utils/helpers';
+import { uploadFileToS3 } from '../../utils/s3Upload';
 
 interface ScreenDetailsDrawerProps {
   screen: DeviceScreen | null;
@@ -71,6 +74,7 @@ export const ScreenDetailsDrawer: React.FC<ScreenDetailsDrawerProps> = ({
   const [quickName, setQuickName] = useState('');
   const [quickType, setQuickType] = useState<'video' | 'image'>('video');
   const [quickUrl, setQuickUrl] = useState('');
+  const [isQuickUploading, setIsQuickUploading] = useState(false);
 
   useEffect(() => {
     if (!screen) return;
@@ -107,6 +111,44 @@ export const ScreenDetailsDrawer: React.FC<ScreenDetailsDrawerProps> = ({
     };
     setClips(prev => [...prev, newItem]);
     setPlaybackMode('playlist');
+  };
+
+  const handleQuickS3File = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsQuickUploading(true);
+    try {
+      const { publicUrl, thumbnailUrl } = await uploadFileToS3(file, 'tv-clips');
+      const isVideo = file.type.startsWith('video/');
+      const created = addAsset({
+        name: file.name.replace(/\.[^/.]+$/, ''),
+        type: isVideo ? 'video' : 'image',
+        category: 'Promotions',
+        url: publicUrl,
+        thumbnailUrl: isVideo
+          ? 'https://images.unsplash.com/photo-1555421689-491a97ff2040?auto=format&fit=crop&w=600&q=80'
+          : (thumbnailUrl || publicUrl),
+        sizeBytes: file.size,
+        dimensions: '1920x1080',
+        durationSec: Math.max(1, Number(newClipDuration) || 10),
+        tags: ['Wizzo S3']
+      });
+      setClips(prev => [
+        ...prev,
+        {
+          id: `clip-${Date.now()}`,
+          assetId: created.id,
+          durationSec: Math.max(1, Number(newClipDuration) || 10)
+        }
+      ]);
+      setPlaybackMode('playlist');
+      setShowQuickUpload(false);
+    } catch (err: any) {
+      showToast('S3 Upload Failed', err?.message || 'Could not upload file to S3.', 'error');
+    } finally {
+      setIsQuickUploading(false);
+      e.target.value = '';
+    }
   };
 
   const handleQuickUploadAndAdd = (e: React.FormEvent) => {
@@ -325,42 +367,65 @@ export const ScreenDetailsDrawer: React.FC<ScreenDetailsDrawerProps> = ({
                   </button>
 
                   {showQuickUpload && (
-                    <form onSubmit={handleQuickUploadAndAdd} className="mt-2 p-2.5 rounded-lg bg-white border border-slate-200 space-y-2">
-                      <div className="grid grid-cols-3 gap-2">
+                    <div className="mt-2 p-2.5 rounded-lg bg-white border border-slate-200 space-y-2">
+                      <label className="flex items-center justify-center gap-2 p-2 rounded-lg border border-dashed border-blue-300 bg-blue-50/60 hover:bg-blue-50 cursor-pointer text-xs font-semibold text-blue-700">
                         <input
-                          type="text"
-                          required
-                          value={quickName}
-                          onChange={e => setQuickName(e.target.value)}
-                          placeholder="Clip name"
-                          className="col-span-2 px-2 py-1 rounded border border-slate-200 text-xs"
+                          type="file"
+                          accept="image/*,video/*"
+                          onChange={handleQuickS3File}
+                          disabled={isQuickUploading}
+                          className="hidden"
                         />
-                        <select
-                          value={quickType}
-                          onChange={e => setQuickType(e.target.value as 'video' | 'image')}
-                          className="px-2 py-1 rounded border border-slate-200 text-xs"
-                        >
-                          <option value="video">Video</option>
-                          <option value="image">Image</option>
-                        </select>
-                      </div>
-                      <div className="flex gap-2">
-                        <input
-                          type="url"
-                          required
-                          value={quickUrl}
-                          onChange={e => setQuickUrl(e.target.value)}
-                          placeholder="https://... (mp4 or image URL)"
-                          className="flex-1 px-2 py-1 rounded border border-slate-200 text-xs"
-                        />
-                        <button
-                          type="submit"
-                          className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
-                        >
-                          Upload & Add
-                        </button>
-                      </div>
-                    </form>
+                        {isQuickUploading ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Uploading to S3...</span>
+                          </>
+                        ) : (
+                          <>
+                            <UploadCloud className="w-3.5 h-3.5" />
+                            <span>Upload Image/Video to Wizzo S3</span>
+                          </>
+                        )}
+                      </label>
+
+                      <form onSubmit={handleQuickUploadAndAdd} className="space-y-2 pt-1 border-t border-slate-100">
+                        <div className="grid grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            required
+                            value={quickName}
+                            onChange={e => setQuickName(e.target.value)}
+                            placeholder="Or paste URL name"
+                            className="col-span-2 px-2 py-1 rounded border border-slate-200 text-xs"
+                          />
+                          <select
+                            value={quickType}
+                            onChange={e => setQuickType(e.target.value as 'video' | 'image')}
+                            className="px-2 py-1 rounded border border-slate-200 text-xs"
+                          >
+                            <option value="video">Video</option>
+                            <option value="image">Image</option>
+                          </select>
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            type="url"
+                            required
+                            value={quickUrl}
+                            onChange={e => setQuickUrl(e.target.value)}
+                            placeholder="https://... (mp4 or image URL)"
+                            className="flex-1 px-2 py-1 rounded border border-slate-200 text-xs"
+                          />
+                          <button
+                            type="submit"
+                            className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                          >
+                            Add URL
+                          </button>
+                        </div>
+                      </form>
+                    </div>
                   )}
                 </div>
 
