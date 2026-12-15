@@ -48,12 +48,9 @@ function localApi(env: Environment): Plugin {
   };
 }
 
-export default defineConfig(({ mode, command }) => {
+export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env };
-  const demo = command === 'serve' && (env.VITE_OMNISIGN_DEMO === 'true' ||
-    (env.VITE_OMNISIGN_DEMO !== 'false' && !env.OMNISIGN_ADMIN_EMAIL));
   return {
     plugins: [react(), localApi(env)],
-    define: { 'import.meta.env.VITE_OMNISIGN_DEMO': JSON.stringify(String(demo)) },
   };
 });

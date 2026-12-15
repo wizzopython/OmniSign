@@ -23,4 +23,4 @@ export async function apiRequest<T>(operation: string, data?: unknown, signal?: 
   return result as T;
 }
 
-export const demoMode = import.meta.env.DEV && import.meta.env.VITE_OMNISIGN_DEMO === 'true';
+export const demoMode = import.meta.env.VITE_OMNISIGN_DEMO !== 'false';
